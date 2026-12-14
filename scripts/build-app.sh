@@ -71,6 +71,7 @@ if [ "${1:-}" = "--dmg" ]; then
     if xcrun notarytool history "${NOTARY[@]}" >/dev/null 2>&1; then
       xcrun notarytool submit "$DMG" "${NOTARY[@]}" --wait
       xcrun stapler staple "$DMG"
+      xcrun stapler staple "$APP"   # the same ticket covers the app (dist/Stanley.app)
       spctl -a -t open --context context:primary-signature -vv "$DMG"
       echo "notarized and stapled $DMG"
     else

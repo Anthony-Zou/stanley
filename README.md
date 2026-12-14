@@ -33,8 +33,8 @@ You need a Mac with an M-series chip and a Claude account (Pro or Max) or a Chat
 
 1. Download **Stanley.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest).
 2. Open it and drag **Stanley** into **Applications**.
-3. Open Stanley. The first time, macOS says it can't check the developer: open
-   **System Settings → Privacy & Security** and click **Open Anyway** (once).
+3. Open Stanley. The app is signed and notarized by Apple, so it opens like any other app
+   (macOS asks once to confirm it was downloaded from the internet).
 4. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads): speech models,
    voices, 3D characters, Claude Code, Obsidian, and your notes vault in `~/Documents/Stanley Vault`. Homebrew may ask
    for your Mac password. Then Stanley starts: sign in to Claude Code once, allow the microphone in
@@ -56,6 +56,10 @@ Stanley.app to `~/Applications`. Add `--all` at the end for natural Chinese voic
 ```bash
 git clone https://github.com/Anthony-Zou/stanley.git ~/Stanley && cd ~/Stanley && ./install.sh
 ```
+
+Building the app yourself (`scripts/build-app.sh --dmg`) signs and notarizes it only if you have a
+Developer ID certificate and a `notarytool` profile; otherwise it stays unsigned and macOS asks you
+to allow it once under **System Settings → Privacy & Security → Open Anyway**.
 
 ## Run from Terminal
 
