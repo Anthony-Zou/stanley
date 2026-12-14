@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/persona.schema.json",
+  "title": "Persona frontmatter",
+  "description": "Personas/<Name>/persona.md: who one panelist is. Frontmatter is flat 'key: value' only (no YAML lists except tags, no multi-line values).",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "persona"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "stanley"
+          }
+        },
+        {
+          "contains": {
+            "const": "persona"
+          }
+        }
+      ]
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+      "description": "Stable id; the panel writes '[Name] …'. Should equal the folder name."
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short role shown on screen and in 'Panel · <label>' lines."
+    },
+    "title": {
+      "type": "string"
+    },
+    "look": {
+      "type": "string",
+      "pattern": "^(vrm:[^/]+\\.vrm|[a-z][a-z0-9_]*)$",
+      "description": "Avatar: 'vrm:<file>.vrm' from avatar/models, or a built-in look such as 'stanley'."
+    },
+    "voice_en": {
+      "type": "string",
+      "description": "English TTS voice (phonon voice name)."
+    },
+    "voice_zh": {
+      "type": "string",
+      "description": "Chinese voices, '|'-separated, first available wins; 'kokoro:<id>' for Kokoro."
+    },
+    "active": {
+      "type": "boolean",
+      "description": "false = benched, not at the table."
+    }
+  },
+  "required": [
+    "type",
+    "tags",
+    "name",
+    "label"
+  ],
+  "additionalProperties": true
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/one-pager.schema.json",
+  "title": "One-pager frontmatter",
+  "description": "Reading/<Title> · One-pager.md: four fixed sections, built on the reader's takes.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "one-pager"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "stanley"
+          }
+        },
+        {
+          "contains": {
+            "const": "reading"
+          }
+        },
+        {
+          "contains": {
+            "const": "one-pager"
+          }
+        }
+      ]
+    },
+    "report": {
+      "type": "string",
+      "pattern": "^\\[\\[[^\\]]+\\]\\]$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "judgments": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "type",
+    "tags",
+    "report",
+    "date"
+  ],
+  "additionalProperties": true
+}

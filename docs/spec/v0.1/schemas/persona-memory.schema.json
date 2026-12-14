@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/persona-memory.schema.json",
+  "title": "Persona memory frontmatter",
+  "description": "Personas/<Name>/memory.md: distilled once a day: Views, Predictions (check later), Feedback from the reader.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "persona-memory"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "stanley"
+          }
+        },
+        {
+          "contains": {
+            "const": "persona"
+          }
+        }
+      ]
+    },
+    "persona": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "tags",
+    "persona"
+  ],
+  "additionalProperties": true
+}

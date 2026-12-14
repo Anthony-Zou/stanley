@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/labelled-sentence.schema.json",
+  "title": "Labelled sentence",
+  "description": "Output of the take classifier: one label per sentence of a read-aloud transcript.",
+  "type": "object",
+  "properties": {
+    "sentence": {
+      "type": "string"
+    },
+    "label": {
+      "enum": [
+        "SOURCE",
+        "TAKE",
+        "QUESTION",
+        "OTHER"
+      ]
+    }
+  },
+  "required": [
+    "sentence",
+    "label"
+  ]
+}

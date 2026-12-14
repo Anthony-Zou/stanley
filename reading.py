@@ -29,8 +29,10 @@ import stanley as S
 SOURCES = S.READING / "_sources"
 MAX_CHARS = 400_000          # keep at most this much report text
 PROMPT_CHARS = 24_000        # report text sent with "Done reading"
-JUDGMENT = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · My take: (.+?)(?: \(\[\[[^\]]+\]\]\))?$", re.M)
-PANEL_LINE = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · Panel · (\S+?): (.+)$", re.M)
+# Line grammar: docs/spec/v0.1/vault.md. The Chinese markers are what Stanley wrote before 0.1 went English
+# (我的判断 = My take, 智库·X = Panel · X); they are still read so older vaults keep working.
+JUDGMENT = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:My take: |我的判断：)(.+?)(?: \(\[\[[^\]]+\]\]\))?$", re.M)
+PANEL_LINE = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:Panel · |智库·)(\S+?)(?:: |：)(.+)$", re.M)
 DISCUSSED = re.compile(r"^<!-- discussed (\d{4}-\d\d-\d\d \d\d:\d\d) -->$", re.M)
 
 
@@ -105,6 +107,7 @@ def import_text(title: str, source: str) -> int:
         f"---\ntype: reading-source\ntags: [stanley, reading]\nsource: \"{source}\"\n"
         f"imported: {dt.datetime.now().isoformat(timespec='minutes')}\nchars: {len(text)}\n---\n\n{text}\n",
         encoding="utf-8")
+    S.emit("source.imported", note=str(source_file(title)), title=title, source=source, chars=len(text))
     return len(text)
 
 
@@ -265,6 +268,8 @@ def log_panel(lines: list[tuple[str, str]]) -> None:
     with open(f, "a", encoding="utf-8") as fh:
         for label, text in lines:
             fh.write(f"- **{now}** · Panel · {label}: {text.strip()}\n")
+    S.emit("panel.logged", note=str(f), title=S.reading().get("title", ""),
+           lines=[{"label": label, "text": text.strip()} for label, text in lines])
 
 
 # ------------------------------------------------------------------ one-pager ----
@@ -340,4 +345,5 @@ def finish() -> tuple[Path, str]:
     with open(f, "a", encoding="utf-8") as fh:
         fh.write(f"\n**Done reading** {now.strftime('%Y-%m-%d %H:%M')} → [[{one.stem}]]\n")
     S.append_entry(S.CFG["user"], f"📄 Finished “{r['title']}” → [[{one.stem}]]", None, now, source="text")
+    S.emit("onepager.written", note=str(one), reading=str(f), title=r["title"], takes=len(js))
     return one, one.read_text(encoding="utf-8").split("\n---\n", 1)[-1].strip()

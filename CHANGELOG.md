@@ -13,3 +13,4 @@ First public preview.
 - One-line installer (`get.sh`) and `install.sh` that also install Homebrew, Python, Claude Code and a Stanley.app shortcut
 - Setup creates the notes vault (Welcome note, Daily, Reading, Personas), indexes it with qmd, and installs Obsidian
 - English UI, prompts and notes
+- Stanley Vault Format v0.1 (docs/spec): note types, line grammar, persona spec, JSON Schemas, an example vault, `tools/check_vault.py`, and plugin hooks (`~/.config/stanley/hooks`, 8 events)

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/hook-event.schema.json",
+  "title": "Hook event payload",
+  "description": "JSON written to a plugin hook's stdin.",
+  "type": "object",
+  "properties": {
+    "spec": {
+      "const": "0.1"
+    },
+    "event": {
+      "enum": [
+        "reading.started",
+        "source.imported",
+        "take.added",
+        "panel.logged",
+        "spoken-notes.written",
+        "onepager.written",
+        "day-summary.written",
+        "practice.card"
+      ]
+    },
+    "vault": {
+      "type": "string"
+    },
+    "time": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string",
+      "description": "Absolute path of the note that changed."
+    },
+    "title": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "My take",
+        "My question"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "text"
+        ]
+      }
+    }
+  },
+  "required": [
+    "spec",
+    "event",
+    "vault",
+    "time"
+  ]
+}

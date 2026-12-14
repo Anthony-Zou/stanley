@@ -79,6 +79,38 @@ DAILY = VAULT / "Daily"
 AUDIO = VAULT / "audio"
 PEOPLE = VAULT / "People"
 
+# The Stanley Vault Format (docs/spec/): the folder layout, note types and line grammar that
+# Stanley writes and that other tools can read or extend.
+SPEC_VERSION = "0.1"
+HOOKS_DIR = Path(os.environ.get("STANLEY_HOOKS_DIR", str(HOME / ".config/stanley/hooks")))
+
+
+def emit(event: str, **payload) -> int:
+    """Run the plugin hooks for an event (docs/spec/v0.1/plugins.md). Each executable in HOOKS_DIR
+    whose name is the event, or starts with "<event>.", gets the payload as JSON on stdin. Hooks run
+    in the background; Stanley never waits for them or fails because of them. Returns how many ran.
+    The hooks folder is outside the vault on purpose: a synced vault must never be able to run code."""
+    try:
+        hooks = sorted(h for h in HOOKS_DIR.iterdir()
+                       if (h.name == event or h.name.startswith(event + ".")) and h.is_file()
+                       and os.access(h, os.X_OK))
+    except OSError:
+        return 0
+    data = json.dumps({"spec": SPEC_VERSION, "event": event, "vault": str(VAULT),
+                       "time": dt.datetime.now().isoformat(timespec="seconds"), **payload},
+                      ensure_ascii=False, default=str).encode()
+    n = 0
+    for h in hooks:
+        try:
+            p = subprocess.Popen([str(h)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, cwd=str(VAULT), start_new_session=True,
+                                 env={**os.environ, "STANLEY_EVENT": event, "STANLEY_VAULT_DIR": str(VAULT)})
+            threading.Thread(target=p.communicate, args=(data,), kwargs={"timeout": 60}, daemon=True).start()
+            n += 1
+        except OSError as e:
+            print(f"hook {h.name} failed: {e}")
+    return n
+
 
 # ---------------------------------------------------------------- vault ----
 def day_str(d: dt.date) -> str:
@@ -92,6 +124,10 @@ def note_path(d: dt.date) -> Path:
 def ensure_scaffold() -> None:
     for p in (DAILY, PEOPLE, VAULT / "Reading"):
         p.mkdir(parents=True, exist_ok=True)
+    marker = VAULT / ".stanley" / "vault.json"  # which version of the format this vault follows
+    if not marker.exists():
+        marker.parent.mkdir(exist_ok=True)
+        marker.write_text(json.dumps({"format": "stanley-vault", "version": SPEC_VERSION}) + "\n")
     people = {
         CFG["user"]: "The human. Talks to [[Stanley]] by voice.",
         CFG["agent"]: "Face, voice and memory layer for terminal agents "
@@ -236,7 +272,9 @@ def set_reading(title: str, source: str = "", keywords: str = "") -> Path | None
         {"title": title, "source": source.strip(), "keywords": keywords.strip()}, ensure_ascii=False))
     if not title:
         return None
-    return reading_note(title, source)
+    f = reading_note(title, source)
+    emit("reading.started", note=str(f), title=title, source=source.strip())
+    return f
 
 
 def reading_note(title: str, source: str = "") -> Path:
@@ -279,6 +317,7 @@ def add_judgment(title: str, text: str, when: dt.datetime, kind: str = "My take"
         return False
     with open(f, "a", encoding="utf-8") as fh:
         fh.write(f"\n- **{when.strftime('%Y-%m-%d %H:%M')}** · {kind}: {text} ([[{day_str(when.date())}]])\n")
+    emit("take.added", note=str(f), title=title, kind=kind, text=text, at=when.strftime("%Y-%m-%d %H:%M"))
     return True
 
 
@@ -362,7 +401,7 @@ def transcribe(wav: Path) -> str:
 
 
 REC_DIR = Path(os.environ.get("STANLEY_REC_DIR", str(Path(__file__).resolve().parent / "recordings")))
-STATE_DIR = Path(__file__).resolve().parent / ".state"
+STATE_DIR = Path(os.environ.get("STANLEY_STATE_DIR") or Path(__file__).resolve().parent / ".state")
 PRACTICE = VAULT / "Practice"
 REC_DAYS = int(os.environ.get("STANLEY_REC_DAYS", "7"))
 

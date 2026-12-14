@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/vault-marker.schema.json",
+  "title": "Vault marker",
+  "description": ".stanley/vault.json at the vault root: which format version the vault follows.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "stanley-vault"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    }
+  },
+  "required": [
+    "format",
+    "version"
+  ]
+}

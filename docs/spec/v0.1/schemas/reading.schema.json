@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/reading.schema.json",
+  "title": "Reading note frontmatter",
+  "description": "Reading/<Title>.md: the main page of one report. The only lines the reader authors here are 'My take' and 'My question'; everything else is attributed.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "reading"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "stanley"
+          }
+        },
+        {
+          "contains": {
+            "const": "reading"
+          }
+        }
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string"
+    },
+    "started": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  },
+  "required": [
+    "type",
+    "tags",
+    "title"
+  ],
+  "additionalProperties": true
+}

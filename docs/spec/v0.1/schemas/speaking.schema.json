@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/speaking.schema.json",
+  "title": "Speaking metrics frontmatter",
+  "description": "Practice/YYYY-MM-DD Speaking.md: delivery metrics (rate, fillers, pauses, pitch) for one day.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "stanley-practice"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "stanley"
+          }
+        },
+        {
+          "contains": {
+            "const": "practice"
+          }
+        }
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^\\[\\[[^\\]]+\\]\\]$"
+    },
+    "minutes": {
+      "type": "number"
+    },
+    "syll_per_min": {
+      "type": "number"
+    },
+    "fillers_per_min": {
+      "type": "number"
+    },
+    "pauses_per_min": {
+      "type": "number"
+    },
+    "pitch_var_semitones": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "type",
+    "tags",
+    "date"
+  ],
+  "additionalProperties": true
+}
