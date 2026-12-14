@@ -1,67 +1,145 @@
-# Stanley
+<div align="center">
 
-**A 3D voice companion for thinking out loud while you read, and a face, voice and memory for Claude Code and Codex.**
+<img src="docs/ui/hero.jpg" alt="Stanley: give your AI agent a face, a voice and a memory" width="100%">
 
-Pick an anime-style 3D character (any VRM), talk to it in English, Chinese or both, and
-everything you say lands as plain markdown in your Obsidian vault. Read a report out loud and
-Stanley turns your spoken thoughts into a one-page summary that keeps *your* judgments apart
-from the source text. Ask a panel of characters (policy, capital, academia, and any you add) what
-they see in it, then rehearse pitching it to a boss, client, interviewer or investor.
+<br>
 
-Speech recognition, voices and memory run on your Mac. Answers come from the Claude Code or
-Codex you already use.
+[![Release](https://img.shields.io/github/v/release/Anthony-Zou/stanley?style=flat-square&color=8b7bff&label=release)](https://github.com/Anthony-Zou/stanley/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-5aa9ff?style=flat-square)](LICENSE)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-111?style=flat-square&logo=apple)](#-quick-start)
+[![Notarized](https://img.shields.io/badge/Apple-notarized-3ddc84?style=flat-square&logo=apple&logoColor=white)](https://github.com/Anthony-Zou/stanley/releases/latest)
+[![Works with Claude Code](https://img.shields.io/badge/works%20with-Claude%20Code-d97757?style=flat-square)](https://www.anthropic.com/claude-code)
+[![Works with Codex](https://img.shields.io/badge/works%20with-Codex-10a37f?style=flat-square)](https://github.com/openai/codex)
 
-![A panel of 3D characters discussing a question](docs/ui/panel.jpg)
+**[Download](https://github.com/Anthony-Zou/stanley/releases/latest)** ·
+**[Quick start](#-quick-start)** ·
+**[How it works](#-how-it-works)** ·
+**[Guide](docs/GUIDE.md)**
 
-## What makes it different
+</div>
 
-| | Stanley |
+<br>
+
+> **Your agent lives in a terminal. Stanley gives it somewhere to stand.**
+> A 3D character you talk to out loud, that hears you on-device, answers with the Claude Code or
+> Codex you already use, and quietly writes everything you think into your own Obsidian vault.
+
+Stanley is built for the moment you are reading something that matters (a market report, a paper,
+a strategy deck) and want to think out loud with someone who keeps notes, keeps *your* opinions
+apart from the source, and can call in a room of experts when you get stuck.
+
+## ✦ Why Stanley
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🧍 A face
+Any `.vrm` character, from VRoid Studio, VRoid Hub or the bundled samples, with real-time lip-sync
+in the browser. Swap characters, colours and backgrounds in a click, or drop your own model on the page.
+
+</td>
+<td width="33%" valign="top">
+
+### 🎙 A voice
+Hold <kbd>Space</kbd> or go hands-free. **whisper.cpp large-v3-turbo** transcribes English, Chinese or
+both mixed, **on your Mac**. Replies are spoken by local voices (Ollama phonon, Kokoro, macOS).
+
+</td>
+<td width="33%" valign="top">
+
+### 🧠 A memory
+Every turn lands as plain markdown in your **Obsidian** vault: daily notes, reading notes, one-pagers.
+Searched locally with [qmd](https://github.com/tobi/qmd). Your notes, your folder, no lock-in.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 📄 Read → one-pager
+Read a report aloud and drop in your takes. Stanley tags *your* judgments, marks unverified
+claims, and writes a one-page brief when you say you're done.
+
+</td>
+<td valign="top">
+
+### 👥 A panel, not a chatbot
+Policy, Capital, Academia, Worker, Student, or anyone you add. Each has its own knowledge folder,
+and they build on each other's points instead of arguing for sport.
+
+</td>
+<td valign="top">
+
+### 🎯 Practice mode
+Pitch what you read to a boss, client, interviewer or investor. Take their follow-ups, then get a
+coaching card with pace, pauses and filler-word stats.
+
+</td>
+</tr>
+</table>
+
+## ✦ See it
+
+<p align="center">
+  <img src="docs/ui/panel.jpg" alt="A panel of 3D characters discussing a question" width="100%">
+  <br><sub><b>The panel.</b> Ask one question, hear it from five walks of life.</sub>
+</p>
+
+| Read out loud, get a one-pager | Swap characters, colours and backgrounds |
 |---|---|
-| **3D characters you can swap** | Any `.vrm` (VRoid Studio, VRoid Hub, the bundled CC0 samples), with lip-sync |
-| **Talk, don't type** | Hold Space or go hands-free; whisper.cpp large-v3-turbo handles English, Chinese, and both mixed |
-| **Local voice and memory** | whisper.cpp for listening, Ollama phonon / Kokoro / macOS voices for speaking, markdown notes searched with [qmd](https://github.com/tobi/qmd) |
-| **Plugs into your agent** | Claude Code (hooks) or Codex: your voice goes into the agent's prompt, its last line is spoken back |
-| **Built for reading** | Spoken notes → per-report notes → a one-pager; your own takes are tagged, unverified claims are marked |
-| **A panel, not a chatbot** | Several characters with their own knowledge folders build on each other's points |
-| **Practice mode** | Pitch what you read, get grilled, get a coaching card with pace and filler-word stats |
+| ![One-pager written from spoken notes](docs/ui/one-pager.jpg) | ![Settings: pick a character](docs/ui/characters.jpg) |
+| **Every turn is logged** | **Mobile-friendly layout** |
+| ![Conversation log](docs/ui/conversation.jpg) | <img src="docs/ui/mobile.jpg" alt="Mobile layout" width="260"> |
 
-## Install (Mac with Apple Silicon)
+## ✦ How it works
 
-You need a Mac with an M-series chip and a Claude account (Pro or Max) or a ChatGPT account for Codex.
+```mermaid
+flowchart LR
+    you([🎙 You speak]) --> stt["whisper.cpp<br/><sub>on-device speech-to-text</sub>"]
+    stt --> agent["Claude Code / Codex<br/><sub>the agent you already use</sub>"]
+    agent --> tts["Local voice<br/><sub>phonon · Kokoro · macOS</sub>"]
+    tts --> face["3D VRM character<br/><sub>lip-sync in the browser</sub>"]
+    stt --> vault[("Obsidian vault<br/><sub>daily notes · one-pagers</sub>")]
+    agent <--> qmd["qmd<br/><sub>local search</sub>"] <--> vault
+```
 
-**Download the app (easiest)**
+Listening, speaking and memory all run on your Mac. Only the text you send to your agent leaves
+it, exactly as when you type into Claude Code or Codex yourself.
 
-1. Download **Stanley.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest).
-2. Open it and drag **Stanley** into **Applications**.
-3. Open Stanley. The app is signed and notarized by Apple, so it opens like any other app
-   (macOS asks once to confirm it was downloaded from the internet).
-4. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads): speech models,
-   voices, 3D characters, Claude Code, Obsidian, and your notes vault in `~/Documents/Stanley Vault`. Homebrew may ask
-   for your Mac password. Then Stanley starts: sign in to Claude Code once, allow the microphone in
-   your browser, and hold **Space** to talk.
+## ⚡ Quick start
 
-After that, just open Stanley from Launchpad.
+You need a Mac with Apple Silicon and a Claude (Pro or Max) or ChatGPT account for Codex.
 
-**Or one line in Terminal**
+**1. Download the app** (easiest)
+
+1. Grab **Stanley-0.1.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest)
+   and drag **Stanley** into **Applications**.
+2. Open it. The app is signed and notarized by Apple, so it opens like any other app.
+3. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads): speech models,
+   voices, 3D characters, Claude Code, Obsidian, and your vault in `~/Documents/Stanley Vault`.
+   Homebrew may ask for your Mac password.
+4. Sign in to Claude Code once, allow the microphone, and hold **Space** to talk.
+
+After that, Stanley is one click away in Launchpad.
+
+**2. Or one line in Terminal**
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.sh)"
 ```
 
-This installs Homebrew if needed, puts Stanley in `~/Stanley`, installs everything, and adds
-Stanley.app to `~/Applications`. Add `--all` at the end for natural Chinese voices (Kokoro).
+Installs Homebrew if needed, puts Stanley in `~/Stanley`, installs everything, and adds Stanley.app
+to `~/Applications`. Add `--all` for natural Chinese voices (Kokoro).
 
-**Or from source**
+<details>
+<summary><b>3. Or from source</b></summary>
 
 ```bash
 git clone https://github.com/Anthony-Zou/stanley.git ~/Stanley && cd ~/Stanley && ./install.sh
 ```
 
-Building the app yourself (`scripts/build-app.sh --dmg`) signs and notarizes it only if you have a
-Developer ID certificate and a `notarytool` profile; otherwise it stays unsigned and macOS asks you
-to allow it once under **System Settings → Privacy & Security → Open Anyway**.
-
-## Run from Terminal
+Run it from Terminal:
 
 ```bash
 export STANLEY_VAULT_DIR=~/Documents/MyVault/Stanley   # optional, a folder in your Obsidian vault
@@ -70,31 +148,33 @@ export STANLEY_VAULT_DIR=~/Documents/MyVault/Stanley   # optional, a folder in y
 ./down.sh                               # stop
 ```
 
-The page opens at http://localhost:7788. Hold **Space** to talk.
+The page opens at http://localhost:7788.
+
+Building the app yourself (`scripts/build-app.sh --dmg`) signs and notarizes it only if you have a
+Developer ID certificate and a `notarytool` profile; otherwise it stays unsigned and macOS asks you
+to allow it once under **System Settings → Privacy & Security → Open Anyway**.
+
+</details>
+
+## ✦ Five modes
 
 | Mode | What it does |
 |---|---|
-| **Claude Code** | Your speech is typed into the agent; it answers in the terminal and speaks a one-line summary |
-| **Stanley** | Live, hands-free chat with the character; interrupt any time |
-| **Panel** | Several characters discuss your question from different angles |
-| **Notes** | Only listens and writes down. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
-| **Practice** | Pitch, take follow-up questions, get a coaching note |
+| **Claude Code** | Your speech is typed into the agent; it works in the terminal and speaks back a one-line summary |
+| **Stanley** | Live, hands-free conversation with your character; interrupt any time |
+| **Panel** | Several characters think through your question from different angles |
+| **Notes** | Only listens and writes. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
+| **Practice** | Pitch, take follow-up questions, get a coaching card |
 
-| Swap characters, colours and backgrounds | Read out loud, get a one-pager |
-|---|---|
-| ![Settings: pick a character](docs/ui/characters.jpg) | ![One-pager written from spoken notes](docs/ui/one-pager.jpg) |
-| **Every turn is logged** | **Mobile-friendly layout** |
-| ![Conversation log](docs/ui/conversation.jpg) | <img src="docs/ui/mobile.jpg" alt="Mobile layout" width="260"> |
+Full feature guide and configuration: **[docs/GUIDE.md](docs/GUIDE.md)**
 
-Full feature guide and configuration: [docs/GUIDE.md](docs/GUIDE.md)
+## ✦ Private by design
 
-## Privacy
+- 🎙 Audio is transcribed on your machine. Recordings are deleted after 7 days (kept only in practice mode).
+- 📁 Notes are plain markdown in a folder you choose. Nothing is uploaded except the text you send to your agent.
+- 📊 Usage and cost of every Claude call is logged locally (`.state/usage.jsonl`) and shown on the page.
 
-- Audio is transcribed on your machine. Recordings are deleted after 7 days (except in practice mode).
-- Notes are plain markdown in a folder you choose. Nothing is uploaded except the text you send to your agent.
-- Usage and cost of every Claude call is logged locally (`.state/usage.jsonl`) and shown on the page.
-
-## Credits
+## ✦ Built on
 
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) ·
 [three-vrm](https://github.com/pixiv/three-vrm) (MIT) ·
@@ -106,3 +186,8 @@ sample characters by VRoid Project / pixiv / VirtualCast (see [avatar/models/LIC
 ## License
 
 MIT. Bring only VRM models whose license allows your use.
+
+<div align="center">
+<br>
+<sub>If Stanley helps you think, a ⭐ helps other people find it.</sub>
+</div>
