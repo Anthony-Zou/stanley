@@ -6,6 +6,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 WORK="${1:-$PWD}"; AGENT="${2:-claude}"; SESSION=stanley
 MODEL="${STANLEY_MODEL:-haiku}"   # cheapest Claude model by default; STANLEY_MODEL=sonnet ./up.sh for more power
 export STANLEY_VAULT_DIR="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
+PY="$DIR/.venv/bin/python"; [ -x "$PY" ] || PY=python3
+[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
 export STANLEY_AGENT_KIND="$AGENT" STANLEY_TMUX_TARGET="$SESSION:agent"
 
 if [ "$AGENT" = claude ]; then
@@ -22,7 +24,7 @@ if ! tmux has-session -t "$SESSION" 2>/dev/null; then
   done
   tmux new-session -d -s "$SESSION" -n agent -c "$WORK" "$AGENT_CMD"
   tmux new-window -d -t "$SESSION" -n server -c "$DIR" \
-    "STANLEY_VAULT_DIR='$STANLEY_VAULT_DIR' STANLEY_AGENT_KIND=$AGENT STANLEY_TMUX_TARGET=$SESSION:agent python3 '$DIR/server.py'"
+    "STANLEY_VAULT_DIR='$STANLEY_VAULT_DIR' STANLEY_AGENT_KIND=$AGENT STANLEY_TMUX_TARGET=$SESSION:agent $PY '$DIR/server.py'"
 fi
 ( for i in $(seq 1 40); do curl -s -o /dev/null localhost:7788/api/state && break; sleep 0.5; done
   open http://localhost:7788 ) &

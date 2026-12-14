@@ -1,0 +1,26 @@
+#!/bin/bash
+# Opened in Terminal by Stanley.app the first time: install everything, then start.
+DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+clear
+cat <<'MSG'
+  Welcome to Stanley.
+
+  This one-time setup installs what Stanley needs (Homebrew, speech models, voices, 3D
+  characters and Claude Code if you don't have it). It takes 5-15 minutes, mostly downloads.
+  Homebrew may ask for your Mac password: type it and press Return (nothing shows while you type).
+
+MSG
+if ! command -v brew >/dev/null && [ ! -x /opt/homebrew/bin/brew ]; then
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || exit 1
+  grep -q 'brew shellenv' "$HOME/.zprofile" 2>/dev/null ||
+    echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> "$HOME/.zprofile"
+fi
+[ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+if "$DIR/install.sh"; then
+  touch "$DIR/.installed"
+  echo; read -r -p "Press Return to start Stanley… " _
+  exec "$DIR/scripts/app/start.command"
+else
+  echo; echo "Setup stopped with an error (above). Fix it and open Stanley again; it continues where it left off."
+  read -r -p "Press Return to close… " _
+fi

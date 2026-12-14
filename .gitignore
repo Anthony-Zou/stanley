@@ -9,3 +9,6 @@ avatar/models/*.vrm
 *.m4a
 *.wav
 .env
+dist/
+.installed
+.app-version

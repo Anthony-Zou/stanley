@@ -1,0 +1,26 @@
+#!/bin/bash
+# Contents/MacOS/Stanley: what runs when you double-click Stanley.app.
+# First launch (or after an update) copies Stanley to ~/Stanley and runs the installer in Terminal,
+# so you can watch it and type your Mac password for Homebrew. Later launches just start Stanley.
+HERE="$(cd "$(dirname "$0")/.." && pwd)"          # .../Stanley.app/Contents
+SRC="$HERE/Resources/stanley"
+HOME_DIR="${STANLEY_HOME:-$HOME/Stanley}"
+VERSION="$(cat "$SRC/VERSION" 2>/dev/null || echo dev)"
+
+if [ -d "$SRC" ] && [ ! -d "$HOME_DIR/.git" ]; then   # a git checkout is managed by git, leave it alone
+  if [ "$(cat "$HOME_DIR/.app-version" 2>/dev/null)" != "$VERSION" ]; then
+    mkdir -p "$HOME_DIR"
+    rsync -a --exclude .models --exclude .venv --exclude .venv-kokoro --exclude .state \
+          --exclude 'avatar/models/*.vrm' "$SRC/" "$HOME_DIR/"
+    rm -f "$HOME_DIR/.installed"
+    echo "$VERSION" > "$HOME_DIR/.app-version"
+  fi
+fi
+
+if [ -f "$HOME_DIR/.installed" ]; then
+  CMD="$HOME_DIR/scripts/app/start.command"
+else
+  CMD="$HOME_DIR/scripts/app/first-run.command"
+fi
+chmod +x "$CMD"
+open -a Terminal "$CMD"

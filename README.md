@@ -25,18 +25,38 @@ Codex you already use.
 | **A panel, not a chatbot** | Several characters with their own knowledge folders build on each other's points |
 | **Practice mode** | Pitch what you read, get grilled, get a coaching card with pace and filler-word stats |
 
-## Install (macOS, Apple Silicon)
+## Install (Mac with Apple Silicon)
+
+You need a Mac with an M-series chip and a Claude account (Pro or Max) or a ChatGPT account for Codex.
+
+**Download the app (easiest)**
+
+1. Download **Stanley.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest).
+2. Open it and drag **Stanley** into **Applications**.
+3. Open Stanley. The first time, macOS says it can't check the developer: open
+   **System Settings → Privacy & Security** and click **Open Anyway** (once).
+4. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads). Homebrew may ask
+   for your Mac password. Then Stanley starts: sign in to Claude Code once, allow the microphone in
+   your browser, and hold **Space** to talk.
+
+After that, just open Stanley from Launchpad.
+
+**Or one line in Terminal**
 
 ```bash
-git clone https://github.com/Anthony-Zou/stanley.git
-cd stanley
-./install.sh          # Homebrew deps, whisper models, Ollama phonon voice, qmd, sample characters
-./install.sh --all    # optional: natural Chinese voices (Kokoro, ~380 MB)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.sh)"
 ```
 
-You also need [Claude Code](https://claude.com/claude-code) (or Codex) signed in.
+This installs Homebrew if needed, puts Stanley in `~/Stanley`, installs everything, and adds
+Stanley.app to `~/Applications`. Add `--all` at the end for natural Chinese voices (Kokoro).
 
-## Run
+**Or from source**
+
+```bash
+git clone https://github.com/Anthony-Zou/stanley.git ~/Stanley && cd ~/Stanley && ./install.sh
+```
+
+## Run from Terminal
 
 ```bash
 export STANLEY_VAULT_DIR=~/Documents/MyVault/Stanley   # optional, a folder in your Obsidian vault

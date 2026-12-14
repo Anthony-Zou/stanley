@@ -1,51 +1,71 @@
 #!/usr/bin/env bash
 # Stanley installer for macOS (Apple Silicon). Safe to run again: it skips what is already there.
-#   ./install.sh            core: whisper.cpp, tmux, ffmpeg, Ollama phonon voice, qmd, speech models, 3D characters
-#   ./install.sh --all      also Kokoro Chinese voices (~380 MB, otherwise macOS `say` speaks Chinese)
+#   ./install.sh            everything Stanley needs, plus Claude Code if you have no agent yet
+#   ./install.sh --all      also Kokoro Chinese voices (~380 MB; otherwise macOS voices speak Chinese)
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ALL=0; [ "${1:-}" = "--all" ] && ALL=1
-say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+say() { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
+ok()  { printf '    \033[32m✓\033[0m %s\n' "$*"; }
 
 [ "$(uname)" = Darwin ] || { echo "Stanley currently supports macOS only."; exit 1; }
-command -v brew >/dev/null || { echo "Install Homebrew first: https://brew.sh"; exit 1; }
-
-say "Homebrew packages"
-for pkg in whisper-cpp ffmpeg sox tmux poppler ollama node; do
-  brew list --formula "$pkg" >/dev/null 2>&1 || brew install "$pkg"
-done
-
-say "qmd (local search over your notes)"
-command -v qmd >/dev/null || npm install -g @tobilu/qmd
-
-say "Speech-to-text models (whisper large-v3-turbo, ~1.6 GB, + Silero VAD)"
-M="$DIR/.models/whisper"; mkdir -p "$M"
-[ -f "$M/ggml-large-v3-turbo.bin" ] || curl -fL -o "$M/ggml-large-v3-turbo.bin" \
-  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
-[ -f "$M/ggml-silero-v6.2.0.bin" ] || curl -fL -o "$M/ggml-silero-v6.2.0.bin" \
-  https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
-
-say "Ollama phonon voice (English TTS, Apple Silicon)"
-pgrep -x ollama >/dev/null || (ollama serve >/dev/null 2>&1 &) ; sleep 2
-ollama list 2>/dev/null | grep -q '^phonon' || ollama pull phonon
-
-say "Sample 3D characters (CC0 / VRM Public License, ~110 MB)"
-ls "$DIR"/avatar/models/*.vrm >/dev/null 2>&1 || "$DIR/scripts/get-models.sh"
-
-if [ "$ALL" = 1 ]; then
-  say "Kokoro Chinese voices"; "$DIR/scripts/get-kokoro.sh"
+if ! command -v brew >/dev/null; then
+  [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)" ||
+    { echo "Homebrew is missing. Run get.sh instead (see README), or install it from https://brew.sh"; exit 1; }
 fi
 
-VAULT="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
-say "Memory vault: $VAULT"
-mkdir -p "$VAULT/Daily"
-qmd collection list 2>/dev/null | grep -q 'vault' || qmd collection add "$VAULT" --name vault || true
+say "1/7 Tools from Homebrew"
+for pkg in python@3.12 whisper-cpp ffmpeg sox tmux poppler ollama node; do
+  if brew list --formula "$pkg" >/dev/null 2>&1; then ok "$pkg"; else brew install "$pkg"; fi
+done
+PY="$(brew --prefix)/bin/python3.12"
 
-command -v claude >/dev/null || echo "Note: Claude Code is not installed (https://claude.com/claude-code). Codex also works: ./up.sh <dir> codex"
+say "2/7 Python environment"
+[ -x "$DIR/.venv/bin/python" ] || "$PY" -m venv "$DIR/.venv"
+"$DIR/.venv/bin/pip" install -q --upgrade pip numpy && ok "numpy in .venv"
+
+say "3/7 qmd (local search over your notes)"
+if command -v qmd >/dev/null; then ok qmd; else npm install -g @tobilu/qmd; fi
+
+say "4/7 Speech-to-text models (whisper large-v3-turbo ~1.6 GB + Silero VAD)"
+M="$DIR/.models/whisper"; mkdir -p "$M"
+fetch() { [ -s "$M/$1" ] && ok "$1" || curl -fL --retry 3 -C - -o "$M/$1" "$2"; }
+fetch ggml-large-v3-turbo.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
+fetch ggml-silero-v6.2.0.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin
+
+say "5/7 Voice (Ollama phonon) and 3D characters"
+if ! ollama list >/dev/null 2>&1; then
+  brew services start ollama >/dev/null 2>&1 || (ollama serve >/dev/null 2>&1 &)
+  for _ in $(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done
+fi
+if ollama list 2>/dev/null | grep -q '^phonon'; then ok phonon; else ollama pull phonon; fi
+if ls "$DIR"/avatar/models/*.vrm >/dev/null 2>&1; then ok "characters"; else "$DIR/scripts/get-models.sh" >/dev/null && ok "7 sample characters"; fi
+[ "$ALL" = 1 ] && "$DIR/scripts/get-kokoro.sh"
+
+say "6/7 Your AI agent"
+if command -v claude >/dev/null; then ok "Claude Code"
+elif command -v codex >/dev/null; then ok "Codex"
+else brew install --cask claude-code && ok "Claude Code installed (you sign in the first time Stanley starts)"
+fi
+
+say "7/7 Notes folder and shortcuts"
+VAULT="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
+mkdir -p "$VAULT/Daily" && ok "notes: $VAULT"
+qmd collection list 2>/dev/null | grep -q 'vault' || qmd collection add "$VAULT" --name vault >/dev/null 2>&1 || true
+if [ -d /Applications/Stanley.app ] || [ -d "$HOME/Applications/Stanley.app" ]; then ok "Stanley.app"
+else "$DIR/scripts/build-app.sh" --install >/dev/null && ok "Stanley.app in ~/Applications (also in Launchpad)"; fi
+touch "$DIR/.installed"
+mkdir -p "$HOME/.local/bin"
+ln -sf "$DIR/up.sh" "$HOME/.local/bin/stanley-up"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) grep -q '.local/bin' "$HOME/.zprofile" 2>/dev/null ||
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.zprofile";; esac
+ok "terminal command: stanley-up [project folder]"
+
 cat <<MSG
 
-Done. Start Stanley inside any project folder:
-  $DIR/up.sh ~/path/to/your/repo
-Optional: export STANLEY_VAULT_DIR=~/path/to/your/ObsidianVault/Stanley  (default: $VAULT)
-          ./install.sh --all   for natural Chinese voices (Kokoro)
+$(printf '\033[1;32mStanley is ready.\033[0m')
+  • Open Stanley.app (Launchpad or ~/Applications), or run: stanley-up
+  • First start: Claude Code asks you to sign in, and your browser asks for the microphone.
+  • Hold Space on the page to talk.
+Optional: ./install.sh --all   for natural Chinese voices (Kokoro)
 MSG

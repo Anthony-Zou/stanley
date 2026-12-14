@@ -9,5 +9,6 @@ First public preview.
 - Claude Code hooks and Codex support via tmux
 - Obsidian memory: daily notes, corrections, qmd search
 - Modes: live chat, panel, notes (sort my day, one-pager), pitch practice
-- `install.sh` for macOS
+- Mac app: download Stanley.dmg, drag to Applications, open; the first launch installs everything
+- One-line installer (`get.sh`) and `install.sh` that also install Homebrew, Python, Claude Code and a Stanley.app shortcut
 - English UI, prompts and notes
