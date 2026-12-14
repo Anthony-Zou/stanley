@@ -18,6 +18,9 @@ fi
 [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
 if "$DIR/install.sh"; then
   touch "$DIR/.installed"
+  VAULT="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
+  # register the notes folder as an Obsidian vault and show the welcome note
+  [ -d /Applications/Obsidian.app ] && open "obsidian://open?path=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$VAULT/Welcome to Stanley.md")" 2>/dev/null || true
   echo; read -r -p "Press Return to start Stanley… " _
   exec "$DIR/scripts/app/start.command"
 else

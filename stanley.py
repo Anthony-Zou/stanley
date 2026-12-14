@@ -109,8 +109,24 @@ def ensure_scaffold() -> None:
         hub.write_text(
             "---\ntype: index\ntags: [stanley]\n---\n# Stanley Index\n\n"
             "Daily conversations with [[Stanley]] live in `Daily/`.\n\n"
-            "```dataview\nTABLE summary, topics FROM \"Stanley/Daily\" SORT date DESC\n```\n\n"
+            "```dataview\nTABLE summary, topics FROM #daily AND #stanley SORT date DESC\n```\n\n"
             "(Without the Dataview plugin, browse the `Daily/` folder or the backlinks of [[Stanley]].)\n",
+            encoding="utf-8",
+        )
+    welcome = VAULT / "Welcome to Stanley.md"
+    if not welcome.exists():
+        welcome.write_text(
+            "---\ntype: index\ntags: [stanley]\n---\n# Welcome to Stanley\n\n"
+            "This folder is Stanley's memory: plain markdown you own. Stanley writes here, you can edit "
+            "anything, and Claude Code searches it with qmd.\n\n"
+            "| Folder | What goes there |\n|---|---|\n"
+            "| `Daily/` | one note per day with everything you and Stanley said |\n"
+            "| `Reading/` | one note per report: your takes, spoken notes, the one-pager |\n"
+            "| `Personas/` | the panel's characters: edit `persona.md` or add notes they should know |\n"
+            "| `Pitch/` | practice feedback cards |\n"
+            "| `People/` | you and Stanley |\n"
+            "| `Corrections.md` | things you corrected, so they are remembered |\n\n"
+            "Start: open Stanley, hold **Space**, and talk. See also [[Stanley Index]].\n",
             encoding="utf-8",
         )
 

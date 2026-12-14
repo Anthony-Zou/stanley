@@ -11,4 +11,5 @@ First public preview.
 - Modes: live chat, panel, notes (sort my day, one-pager), pitch practice
 - Mac app: download Stanley.dmg, drag to Applications, open; the first launch installs everything
 - One-line installer (`get.sh`) and `install.sh` that also install Homebrew, Python, Claude Code and a Stanley.app shortcut
+- Setup creates the notes vault (Welcome note, Daily, Reading, Personas), indexes it with qmd, and installs Obsidian
 - English UI, prompts and notes

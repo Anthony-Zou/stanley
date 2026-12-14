@@ -35,7 +35,8 @@ You need a Mac with an M-series chip and a Claude account (Pro or Max) or a Chat
 2. Open it and drag **Stanley** into **Applications**.
 3. Open Stanley. The first time, macOS says it can't check the developer: open
    **System Settings → Privacy & Security** and click **Open Anyway** (once).
-4. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads). Homebrew may ask
+4. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads): speech models,
+   voices, 3D characters, Claude Code, Obsidian, and your notes vault in `~/Documents/Stanley Vault`. Homebrew may ask
    for your Mac password. Then Stanley starts: sign in to Claude Code once, allow the microphone in
    your browser, and hold **Space** to talk.
 

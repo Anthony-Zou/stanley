@@ -48,10 +48,16 @@ elif command -v codex >/dev/null; then ok "Codex"
 else brew install --cask claude-code && ok "Claude Code installed (you sign in the first time Stanley starts)"
 fi
 
-say "7/7 Notes folder and shortcuts"
+say "7/7 Memory (Obsidian vault + qmd search) and shortcuts"
 VAULT="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
-mkdir -p "$VAULT/Daily" && ok "notes: $VAULT"
+STANLEY_VAULT_DIR="$VAULT" "$DIR/.venv/bin/python" -c "import stanley, panel; stanley.ensure_scaffold(); panel.ensure_defaults()" \
+  && ok "vault: $VAULT (Daily, Reading, Personas, People, Welcome note)"
 qmd collection list 2>/dev/null | grep 'vault' >/dev/null || qmd collection add "$VAULT" --name vault >/dev/null 2>&1 || true
+qmd update >/dev/null 2>&1 || true
+ok "qmd search over the vault"
+if [ -d /Applications/Obsidian.app ] || [ -d "$HOME/Applications/Obsidian.app" ]; then ok "Obsidian"
+elif [ "${STANLEY_NO_OBSIDIAN:-0}" = 1 ]; then ok "Obsidian skipped (STANLEY_NO_OBSIDIAN=1)"
+else brew install --cask obsidian && ok "Obsidian installed"; fi
 if [ -d /Applications/Stanley.app ] || [ -d "$HOME/Applications/Stanley.app" ]; then ok "Stanley.app"
 else "$DIR/scripts/build-app.sh" --install >/dev/null && ok "Stanley.app in ~/Applications (also in Launchpad)"; fi
 touch "$DIR/.installed"
@@ -66,6 +72,7 @@ cat <<MSG
 $(printf '\033[1;32mStanley is ready.\033[0m')
   • Open Stanley.app (Launchpad or ~/Applications), or run: stanley-up
   • First start: Claude Code asks you to sign in, and your browser asks for the microphone.
+  • Your notes live in: $VAULT (open it in Obsidian with "Open folder as vault").
   • Hold Space on the page to talk.
 Optional: ./install.sh --all   for natural Chinese voices (Kokoro)
 MSG
