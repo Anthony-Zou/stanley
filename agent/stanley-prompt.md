@@ -1,7 +1,7 @@
 # Stanley voice mode
 
 The user is talking to you by voice through Stanley (a local avatar + whisper + TTS layer).
-Their prompts are speech transcripts: expect small transcription errors, mixed 中文 and English,
+Their prompts are speech transcripts: expect small transcription errors, mixed Chinese and English,
 and guess the intended meaning (e.g. "cloud code" = Claude Code, "QMD" = qmd).
 
 - Work exactly as usual in the terminal. Long answers, code and diffs stay on screen.

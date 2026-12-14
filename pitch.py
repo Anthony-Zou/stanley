@@ -1,9 +1,9 @@
-"""Practice mode (练习): after reading a report, pitch what you found and get grilled.
+"""Practice mode: after reading a report, pitch what you found and get grilled.
 
 A scenario puts one role on stage (boss, merchant customer, interviewer, investor). You give a
 ~60-second pitch: what you found, why it matters, what you propose. The role stays in character and
 asks pointed questions grounded in the report and your one-pager, one at a time, reacting to how you
-answered. "结束并点评" writes a coaching card to Stanley/Pitch/ (linked from the reading note and the
+answered. "End and review" writes a coaching card to Stanley/Pitch/ (linked from the reading note and the
 Daily note): did you lead with the conclusion, where you rambled, your most convincing line, how you
 handled the questions, one thing to change next time, plus timing and speaking rate, so progress can
 be tracked across sessions (the numbers are in the frontmatter).
@@ -22,22 +22,24 @@ PITCH_DIR = S.VAULT / "Pitch"
 MAX_QUESTIONS = 4
 
 ROLES = {
-    "boss": {"label": "老板", "title": "汇报", "look": "stanley_warm", "voice_en": "Miles", "voice_zh": "kokoro:zm_009|Han (Premium)",
-             "who": "{user}的直属老板，团队负责人。忙、务实，只关心这件事对团队和业务有什么用、要花多少资源、"
-                    "风险在哪、为什么现在做。不爱听背景，喜欢先听结论。",
-             "goal": "向老板汇报读这份报告的收获，争取老板支持一个小尝试"},
-    "client": {"label": "客户", "title": "Pitch", "look": "vrm:Sendagaya_Shino.vrm", "voice_en": "Pippa", "voice_zh": "kokoro:zf_059|Tingting",
-               "who": "一位中小商户老板，平时很忙，对新东西有戒心。只关心能不能多赚钱、少麻烦、要不要改流程、要花多少钱、"
-                      "出了问题谁负责。听不懂术语，会直接说「听不懂」。",
-               "goal": "把报告里的发现变成对商户有用的建议，说服商户试一试"},
-    "interview": {"label": "面试官", "title": "Interview", "look": "vrm:Seed-san.vrm", "voice_en": "Lottie", "voice_zh": "kokoro:zf_005|Tingting",
-                  "who": "一位资深面试官（金融科技 / AI 方向）。会追问思考过程、证据、你个人的判断和贡献，"
-                         "也会问「如果你错了会怎样」「你会怎么验证」。",
-                  "goal": "在面试中讲清楚自己对这个行业的理解和判断"},
-    "investor": {"label": "投资人", "title": "Investor", "look": "vrm:HairSample_Male.vrm", "voice_en": "Spencer", "voice_zh": "kokoro:zm_029|Rocko (Chinese (China mainland))",
-                 "who": "一位挑剔的投资人。追问市场有多大、为什么是现在、证据是什么、竞争对手会怎么做、"
-                        "最大的风险、你凭什么。会打断空话，要具体数字。",
-                 "goal": "用这份报告的洞察说服投资人这个方向值得做"},
+    "boss": {"label": "Boss", "title": "Briefing", "look": "stanley_warm", "voice_en": "Miles", "voice_zh": "kokoro:zm_009|Han (Premium)",
+             "who": "{user}'s direct manager, who leads the team. Busy and practical: only cares what this does for the "
+                    "team and the business, what it costs, where the risk is, and why now. Hates long background, "
+                    "wants the conclusion first.",
+             "goal": "brief the boss on what they learned from the report and win support for a small experiment"},
+    "client": {"label": "Client", "title": "Pitch", "look": "vrm:Sendagaya_Shino.vrm", "voice_en": "Pippa", "voice_zh": "kokoro:zf_059|Tingting",
+               "who": "a small-business owner, always busy and wary of anything new. Only cares about making more money, "
+                      "less hassle, whether the process has to change, what it costs, and who is responsible if it "
+                      "goes wrong. Doesn't know the jargon and will say \"I don't follow\" straight away.",
+               "goal": "turn the report's findings into useful advice for the client and convince them to try it"},
+    "interview": {"label": "Interviewer", "title": "Interview", "look": "vrm:Seed-san.vrm", "voice_en": "Lottie", "voice_zh": "kokoro:zf_005|Tingting",
+                  "who": "a senior interviewer (fintech / AI). Probes the reasoning, the evidence, and the candidate's own "
+                         "judgment and contribution; asks things like \"what if you're wrong?\" and \"how would you check?\"",
+                  "goal": "explain their understanding of and view on this industry clearly in an interview"},
+    "investor": {"label": "Investor", "title": "Investor", "look": "vrm:HairSample_Male.vrm", "voice_en": "Spencer", "voice_zh": "kokoro:zm_029|Rocko (Chinese (China mainland))",
+                 "who": "a demanding investor. Asks how big the market is, why now, what the evidence is, what competitors "
+                        "will do, the biggest risk, and why you. Cuts off vague talk and wants concrete numbers.",
+                 "goal": "use the report's insights to convince the investor this direction is worth backing"},
 }
 
 _lock = threading.Lock()
@@ -65,13 +67,13 @@ def _context(query: str = "") -> str:
     if not r.get("title"):
         return ""
     one = R.onepager_file(r["title"])
-    parts = [f"报告：《{r['title']}》"]
+    parts = [f"Report: “{r['title']}”"]
     if one.exists():
-        parts.append("{user}读完写的一页纸：\n".format(user=S.CFG["user"]) + one.read_text(encoding="utf-8").split("\n---\n", 1)[-1][:3000])
+        parts.append("The one-pager {user} wrote after reading:\n".format(user=S.CFG["user"]) + one.read_text(encoding="utf-8").split("\n---\n", 1)[-1][:3000])
     text = R.report_text(r["title"])
     if text:
         ex = R.excerpts(text, query or r["title"], k=3, size=800)
-        parts.append("报告原文节选：\n" + "\n---\n".join(ex))
+        parts.append("Excerpts from the report:\n" + "\n---\n".join(ex))
     return "\n\n".join(parts)
 
 
@@ -83,34 +85,32 @@ def start(scenario: str) -> tuple[dict, str]:
     with _lock:
         session = {"scenario": scenario if scenario in ROLES else "boss", "title": title,
                    "started": dt.datetime.now(), "turns": []}
-    subject = f"读《{title}》的发现" if title else "你最近在想的一个想法"
+    subject = f"what you found in “{title}”" if title else "an idea you've been thinking about"
     opening = {
-        "boss": f"好，给你一分钟，说说你{subject}，对我们有什么用。",
-        "client": f"你说有东西对我的生意有帮助？给你一分钟，讲讲看。",
-        "interview": f"我们开始吧。用一分钟讲讲你{subject}，以及你自己的判断。",
-        "investor": f"时间有限，一分钟。说说{subject}，为什么值得我关心。",
+        "boss": f"Okay, you have one minute. Tell me {subject}, and why we should care.",
+        "client": "You said this could help my business? One minute, go.",
+        "interview": f"Let's start. Take one minute: tell me {subject}, and your own view.",
+        "investor": f"One minute. Tell me {subject}, and why I should care.",
     }[session["scenario"]]
-    if S.reply_lang() == "en":
-        opening = {"boss": "Okay, you have one minute. What did you find, and why should we care?",
-                   "client": "You said this could help my business? One minute, go.",
-                   "interview": "Let's start. Take one minute: what did you learn, and what's your own view?",
-                   "investor": "One minute. What did you find and why should I care?"}[session["scenario"]]
     session["turns"].append({"who": role["label"], "text": opening, "secs": None})
     return role, opening
 
 
-SYSTEM = """你在一次口语练习里扮演：{who}
-场景：{user}要{goal}。{user}正在练习表达和说服，你的任务是像真实的对方一样提问，让练习有压力但公平。
+SYSTEM = """In a speaking-practice session you play: {who}
+Scenario: {user} wants to {goal}. {user} is practising how to explain and persuade. Your job is to ask
+questions the way the real person would, so the practice feels pressured but fair.
 
 {context}
 
-规则：
-- 始终保持角色，不要教学、不要点评表达技巧、不要说「好问题」之类的客套。
-- 每次只说 1-3 句口语：先对{user}刚才的回答给一个真实的简短反应（没回答到点上就直说「你没回答我的问题」），
-  再问一个具体、尖锐、和报告内容相关的问题。一次只问一个问题。
-- 问题要从你这个角色真正在乎的角度出发，优先追问{user}说得最含糊、最没证据、或最关键的地方。
-- 已经问了 {asked} 个问题。到第 {max} 个问题之后，不再提问，用一句话收尾，比如「好，我知道了，今天先到这」。
-- 只写说出口的话：不要列表、markdown、emoji，也不要（皱眉）这类动作或表情描写。用{lang}说话。
+Rules:
+- Stay in character. Don't teach, don't comment on speaking technique, no "great question" pleasantries.
+- Say 1-3 spoken sentences each time: first a short, honest reaction to what {user} just said (if they
+  dodged, say "you didn't answer my question"), then ONE specific, pointed question about the report.
+- Ask from what your character really cares about; go after whatever {user} said most vaguely, with the
+  least evidence, or that matters most.
+- You have asked {asked} questions. After question {max}, stop asking and close in one sentence, like
+  "Okay, got it, let's leave it there for today."
+- Write only spoken words: no lists, markdown, emoji, or stage directions like (frowns). Speak {lang}.
 {lang_rule}"""
 
 
@@ -118,44 +118,47 @@ def turn(text: str, secs: float | None) -> tuple[dict, str]:
     """The user said something; the role answers in character."""
     s = session
     if not s:
-        raise RuntimeError("练习还没开始")
+        raise RuntimeError("Practice has not started")
     role = ROLES[s["scenario"]]
     s["turns"].append({"who": "me", "text": text, "secs": round(secs, 1) if secs else None})
     asked = sum(1 for t in s["turns"] if t["who"] != "me") - 1  # minus the opening line
-    convo = "\n".join(("{u}：".format(u=S.CFG["user"]) if t["who"] == "me" else f"你：") + t["text"] for t in s["turns"])
-    lang = "英文" if S.reply_lang() == "en" else "中文（专有名词可保留英文）"
+    convo = "\n".join(("{u}: ".format(u=S.CFG["user"]) if t["who"] == "me" else "You: ") + t["text"] for t in s["turns"])
+    lang = S.out_lang()
     system = SYSTEM.format(who=role["who"].format(user=S.CFG["user"]), user=S.CFG["user"], goal=role["goal"],
                            context=_context(text), asked=asked, max=MAX_QUESTIONS, lang=lang,
-                           lang_rule=S.lang_rule("你") if S.reply_lang() == "en" else "")
-    out = S.llm(f"到目前为止的对话：\n{convo}\n\n轮到你了。", system=system, kind="pitch").strip()
-    out = re.sub(r"^(你|{label})[：:]\s*".format(label=role["label"]), "", out)
+                           lang_rule=S.lang_rule("you"))
+    out = S.llm(f"The conversation so far:\n{convo}\n\nYour turn.", system=system, kind="pitch").strip()
+    out = re.sub(r"^(You|{label})[：:]\s*".format(label=role["label"]), "", out)
     out = re.sub(r"[（(][^（）()\d]{1,10}[）)]", "", out).strip()  # stage directions are not spoken
     s["turns"].append({"who": role["label"], "text": out, "secs": None})
     return role, out
 
 
 # ------------------------------------------------------------------ coaching card ----
-COACH_SYSTEM = "你是{user}的表达教练，直接、具体、友善。{user}在练习用口语汇报和说服别人，目标是开会和面试时更会讲。"
-COACH = """场景：{scenario}（对方：{role}）
+COACH_SYSTEM = ("You are {user}'s speaking coach: direct, specific and kind. {user} is practising briefing and "
+                "persuading out loud, to speak better in meetings and interviews.")
+COACH = """Scenario: {scenario} (audience: {role})
 {topic}
 
-下面是练习的逐字稿（语音转写，可能有错字；括号里是那段话实际说话的秒数）：
+Below is the practice transcript (speech-to-text, may contain errors; brackets show how many seconds that
+part actually took):
 {convo}
 
-请写一张点评卡，Markdown，只用下面这些二级标题，每节 1-3 条，全文 450 字以内：
-## 一句话总评
-## 先讲结论了吗
-## 啰嗦或绕的地方
-## 最有说服力的一句
-## 回答追问
-## 下次只改一件事
+Write a coaching card in Markdown, using only these level-2 headings, 1-3 bullets each, under 300 words:
+## In one line
+## Did you lead with the conclusion?
+## Where you rambled
+## Your most convincing line
+## Handling the questions
+## Change one thing next time
 
-规则：
-- 引用{user}的原话时放在「」里，具体指出哪一句。
-- 「先讲结论了吗」：看第一段 pitch 的前两句有没有直接说出发现和建议。
-- 「回答追问」：逐个看有没有正面回答、有没有用证据、有没有被带跑。
-- 「下次只改一件事」只写一件，给一个能直接照着说的改写示范。
-- 不要写标题、前言或结语。"""
+Rules:
+- Quote {user}'s own words in "quotes" and point to the exact sentence.
+- "Did you lead with the conclusion?": check whether the first two sentences of the pitch state the
+  finding and the proposal.
+- "Handling the questions": for each one, was it answered directly, with evidence, without being led off.
+- "Change one thing next time": only one thing, with a rewrite they can say as-is.
+- No title, preamble or closing. Write in {lang}."""
 
 
 def finish() -> tuple[str, str, dict]:
@@ -164,7 +167,7 @@ def finish() -> tuple[str, str, dict]:
     with _lock:
         s, session = session, None
     if not s or not any(t["who"] == "me" for t in s["turns"]):
-        raise RuntimeError("还没说话，没有可以点评的")
+        raise RuntimeError("Nothing to review yet: you haven't said anything")
     role = ROLES[s["scenario"]]
     mine = [t for t in s["turns"] if t["who"] == "me"]
     first = mine[0]
@@ -172,10 +175,10 @@ def finish() -> tuple[str, str, dict]:
     chars = sum(len(re.sub(r"\s", "", t["text"])) for t in mine if t["secs"])
     stats = {"pitch_secs": first["secs"], "rate_cpm": round(chars / sum(secs) * 60) if secs else None,
              "questions": max(0, sum(1 for t in s["turns"] if t["who"] != "me") - 1), "turns": len(mine)}
-    convo = "\n".join((f"{S.CFG['user']}" + (f"（{t['secs']} 秒）" if t["secs"] else "") if t["who"] == "me" else role["label"])
-                      + "：" + t["text"] for t in s["turns"])
+    convo = "\n".join((f"{S.CFG['user']}" + (f" ({t['secs']} s)" if t["secs"] else "") if t["who"] == "me" else role["label"])
+                      + ": " + t["text"] for t in s["turns"])
     body = S.llm(COACH.format(scenario=role["goal"], role=role["label"], user=S.CFG["user"], convo=convo,
-                              topic=f"主题：读《{s['title']}》的发现" if s["title"] else ""),
+                              topic=f"Topic: findings from “{s['title']}”" if s["title"] else "", lang=S.out_lang()),
                  system=COACH_SYSTEM.format(user=S.CFG["user"]), kind="pitch").strip()
     body = body[body.find("## "):] if "## " in body else body
     body = re.split(r"\n-{3,}\s*\n", body)[0].strip()
@@ -185,28 +188,28 @@ def finish() -> tuple[str, str, dict]:
     f = PITCH_DIR / f"{name}.md"
     timing = []
     if stats["pitch_secs"]:
-        timing.append(f"开场 pitch {stats['pitch_secs']:.0f} 秒（目标 60 秒）")
+        timing.append(f"Opening pitch {stats['pitch_secs']:.0f} s (target 60 s)")
     if stats["rate_cpm"]:
-        timing.append(f"语速约 {stats['rate_cpm']} 字/分钟")
-    timing.append(f"被追问 {stats['questions']} 次")
-    transcript = "\n".join(f"> **{S.CFG['user'] if t['who'] == 'me' else role['label']}**：{t['text']}" + ("\n>" if i < len(s["turns"]) - 1 else "")
+        timing.append(f"about {stats['rate_cpm']} characters/min")
+    timing.append(f"{stats['questions']} follow-up questions")
+    transcript = "\n".join(f"> **{S.CFG['user'] if t['who'] == 'me' else role['label']}**: {t['text']}" + ("\n>" if i < len(s["turns"]) - 1 else "")
                            for i, t in enumerate(s["turns"]))
     f.write_text(
         "---\ntype: pitch-practice\ntags: [stanley, pitch]\n"
         f"date: {now.date().isoformat()}\nscenario: {s['scenario']}\n"
         + (f"report: \"[[{S.safe_name(s['title'])}]]\"\n" if s["title"] else "")
         + "".join(f"{k}: {v}\n" for k, v in stats.items() if v is not None)
-        + f"---\n# 练习反馈 · {role['label']}{('（' + s['title'] + '）') if s['title'] else ''}\n\n> "
-        + " · ".join(timing) + "\n\n" + body + "\n\n## 逐字稿\n\n" + transcript + "\n",
+        + f"---\n# Practice feedback · {role['label']}{(' (' + s['title'] + ')') if s['title'] else ''}\n\n> "
+        + " · ".join(timing) + "\n\n" + body + "\n\n## Transcript\n\n" + transcript + "\n",
         encoding="utf-8")
     if s["title"]:
         import reading as R
         note = S.READING / f"{S.safe_name(s['title'])}.md"
         if note.exists():
             with open(note, "a", encoding="utf-8") as fh:
-                fh.write(f"\n**练习** {now.strftime('%Y-%m-%d %H:%M')} · {role['label']} → [[{f.stem}]]\n")
-    S.append_entry(S.CFG["user"], f"🎤 练习（{role['label']}）→ [[{f.stem}]]", None, now, source="text")
-    card = f"# 练习反馈 · {role['label']}\n\n> " + " · ".join(timing) + "\n\n" + body
+                fh.write(f"\n**Practice** {now.strftime('%Y-%m-%d %H:%M')} · {role['label']} → [[{f.stem}]]\n")
+    S.append_entry(S.CFG["user"], f"🎤 Practice ({role['label']}) → [[{f.stem}]]", None, now, source="text")
+    card = f"# Practice feedback · {role['label']}\n\n> " + " · ".join(timing) + "\n\n" + body
     return str(f), card, stats
 
 

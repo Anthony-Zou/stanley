@@ -97,7 +97,7 @@ def analyse(wav: Path, text: str) -> dict:
     span, ps = pauses(mask)
     zh = len(CJK.findall(text))
     en = len(WORD.findall(text))
-    syll = zh + en * 1.4  # rough: English words ≈ 1.4 syllables, one 字 = one syllable
+    syll = zh + en * 1.4  # rough: English words ≈ 1.4 syllables, one Chinese character = one syllable
     talk = max(span - sum(ps), 0.1)
     f0 = pitch(x, sr, mask)
     semis = 12 * np.log2(np.array(f0) / np.median(f0)) if len(f0) > 5 else np.array([])
@@ -165,30 +165,30 @@ def quick_tips(s: dict) -> list[str]:
     tips = []
     r = s["syll_per_min"]
     if r > 280:
-        tips.append(f"语速偏快 ({r} syll/min)，试着在每个观点之后停半拍。")
+        tips.append(f"Fast pace ({r} syll/min). Pause for half a beat after each point.")
     elif r and r < 150:
-        tips.append(f"语速偏慢 ({r} syll/min)，可以把句子说完整再停。")
+        tips.append(f"Slow pace ({r} syll/min). Finish the sentence before you pause.")
     else:
-        tips.append(f"语速自然 ({r} syll/min)。")
+        tips.append(f"Natural pace ({r} syll/min).")
     if s["fillers_per_min"] > 4:
-        top = "、".join(k for k, _ in s["top_fillers"][:3])
-        tips.append(f"填充词较多 ({s['fillers_per_min']}/min，主要是 {top})。想停顿时直接安静停住，比说“呃”更有力量。")
+        top = ", ".join(k for k, _ in s["top_fillers"][:3])
+        tips.append(f"Many filler words ({s['fillers_per_min']}/min, mostly {top}). A silent pause sounds stronger than \"um\".")
     if s["long_pauses"]:
-        tips.append(f"有 {s['long_pauses']} 次超过 1.5 秒的停顿，可以先想好下一句的第一个词再开口。")
+        tips.append(f"{s['long_pauses']} pauses over 1.5 s. Know the first word of your next sentence before you start it.")
     pv = s["pitch_var_semitones"]
     if pv is not None and pv < 2:
-        tips.append(f"音调变化较小 ({pv} st)，听起来偏平；重点词可以提高一点音调。")
+        tips.append(f"Little pitch variation ({pv} st), which sounds flat. Lift your voice on key words.")
     elif pv is not None:
-        tips.append(f"音调起伏 {pv} st，有表现力。")
+        tips.append(f"Pitch varies {pv} st: expressive.")
     return tips
 
 
 def coach_tips(d: dt.date, rows: list[dict], s: dict) -> str:
     transcript = "\n".join(f"- {r['text']}" for r in rows)[-6000:]
     prompt = (
-        "You are a friendly speaking coach. The speaker talks in mixed Mandarin and English. "
-        "Given today's metrics and transcripts, give 3-5 concrete, encouraging tips in the same "
-        "中英混合 style, as a markdown bullet list. Mention specific phrases from the transcript "
+        "You are a friendly speaking coach. "
+        "Given today's metrics and transcripts, give 3-5 concrete, encouraging tips in English "
+        "as a markdown bullet list. Mention specific phrases from the transcript "
         "that could be said more clearly or concisely. No preamble.\n\n"
         f"Metrics: {json.dumps(s, ensure_ascii=False)}\n\nTranscripts:\n{transcript}"
     )

@@ -7,7 +7,7 @@ the main Python, and keeps the model loaded between lines.
   GET  /     {"ok": true, "voices": N}
 
 Chinese goes through misaki's zh G2P; English words inside a Chinese line are phonemized with
-espeak (bundled with kokoro-onnx), so "Claude Code 帮我修好了 bug" reads naturally.
+espeak (bundled with kokoro-onnx), so mixed lines like "Claude Code fixed the bug" inside Chinese read naturally.
 """
 from __future__ import annotations
 
@@ -72,6 +72,6 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    synth("你好。", "zf_001", 1.0)  # warm up so the first real line isn't slow
+    synth("\u4f60\u597d\u3002", "zf_001", 1.0)  # warm up so the first real line isn't slow
     print(f"kokoro ready on :{PORT} ({len(VOICES)} voices)", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

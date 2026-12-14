@@ -59,7 +59,7 @@ CFG = {
     "language": os.environ.get("STANLEY_LANG", "auto"),
     "prompt": os.environ.get(
         "STANLEY_PROMPT",
-        "以下是普通话和English混合的对话。关键词: Claude Code, Codex, tmux, Obsidian, Stanley.",
+        "A conversation in English, sometimes mixed with Mandarin. Keywords: Claude Code, Codex, tmux, Obsidian, Stanley.",
     ),
     "mic": os.environ.get("STANLEY_MIC", ":0"),
     "user": os.environ.get("STANLEY_USER", "Me"),
@@ -190,10 +190,10 @@ def whisper_prompt() -> str:
     # whisper tends to drop fillers; a prompt that contains them keeps them verbatim
     p = CFG["prompt"]
     if practice_on():
-        p = p.replace("的对话。", "的对话，保留语气词：嗯，呃，那个。", 1)
+        p += " Um, uh, like, you know, 嗯, 呃, 那个."  # filler words, kept verbatim
     r = reading()
     if r.get("title"):  # vocabulary from what's being read improves names / jargon
-        p += f" 正在读: {r['title']}." + (f" {r['keywords']}." if r.get("keywords") else "")
+        p += f" Reading: {r['title']}." + (f" {r['keywords']}." if r.get("keywords") else "")
     return p
 
 
@@ -237,13 +237,13 @@ def reading_note(title: str, source: str = "") -> Path:
             f'source: "{src}"\n'
             f"started: {dt.date.today().isoformat()}\n---\n"
             f"# {title}\n\n" + (f"Source: {link}\n\n" if link else "") +
-            "## 我的判断与讨论\n", encoding="utf-8")
+            "## My takes and discussion\n", encoding="utf-8")
     return f
 
 
 def append_thought(text: str, when: dt.datetime, typed: bool = False) -> Path:
     """Notes mode: log what you said to the Daily note. Typed notes are your own words, so they go
-    to the reading note as 我的判断 right away; spoken ones are mostly the report read out loud, and
+    to the reading note as "My take" right away; spoken ones are mostly the report read out loud, and
     reading.log_spoken() picks out your own remarks afterwards."""
     r = reading()
     if r.get("title"):
@@ -254,7 +254,7 @@ def append_thought(text: str, when: dt.datetime, typed: bool = False) -> Path:
     return append_entry(CFG["user"], f"💭 {text}", None, when, source="text" if typed else "voice")
 
 
-def add_judgment(title: str, text: str, when: dt.datetime, kind: str = "我的判断") -> bool:
+def add_judgment(title: str, text: str, when: dt.datetime, kind: str = "My take") -> bool:
     """One line in Reading/<title>.md; skipped if the same words are already there."""
     f = reading_note(title)
     have = re.sub(r"\W", "", f.read_text(encoding="utf-8").lower())
@@ -262,7 +262,7 @@ def add_judgment(title: str, text: str, when: dt.datetime, kind: str = "我的�
     if not text or re.sub(r"\W", "", text.lower()) in have:
         return False
     with open(f, "a", encoding="utf-8") as fh:
-        fh.write(f"\n- **{when.strftime('%Y-%m-%d %H:%M')}** · {kind}：{text} ([[{day_str(when.date())}]])\n")
+        fh.write(f"\n- **{when.strftime('%Y-%m-%d %H:%M')}** · {kind}: {text} ([[{day_str(when.date())}]])\n")
     return True
 
 
@@ -279,7 +279,7 @@ def _clean(text: str) -> str:
         return ""
     if not re.search(r"[A-Za-z0-9\u3400-\u9fff]", text) or HALLUCINATIONS.match(text.strip()):
         return ""
-    # echo of the whisper prompt / looping output ("作词: …", "tmux, tmux, tmux")
+    # echo of the whisper prompt / looping output (Chinese song-credit lines, "tmux, tmux, tmux")
     if re.match(r"^\s*(作词|作曲|词曲|编曲)", text) or re.search(r"(\b\S+\b)([,，\s]+\1\b){2,}", text):
         return ""
     return text
@@ -388,12 +388,18 @@ def set_reply_lang(v: str) -> str:
 def lang_rule(who: str = "you") -> str:
     """Instruction appended to prompts; empty in auto mode (prompts already say 'match the user')."""
     return {
-        "zh": (f"LANGUAGE: {who} must reply in natural spoken Mandarin Chinese (简体中文), whatever language "
+        "zh": (f"LANGUAGE: {who} must reply in natural spoken Mandarin Chinese (Simplified), whatever language "
                f"{CFG['user']} speaks. Keep product names, tickers and technical terms in English only where "
                "Chinese speakers normally say them in English. This overrides any other language rule."),
         "en": (f"LANGUAGE: {who} must reply in English, whatever language {CFG['user']} speaks. "
                "This overrides any other language rule."),
     }.get(reply_lang(), "")
+
+
+def out_lang() -> str:
+    """The language generated text should be in, as words for a prompt."""
+    return {"en": "English", "zh": "natural Simplified Chinese (keep English terms Chinese speakers use as-is)"}.get(
+        reply_lang(), f"the language {CFG['user']} mostly used (Chinese, English, or the same mix)")
 
 
 def prune_recordings(days: int = REC_DAYS) -> int:

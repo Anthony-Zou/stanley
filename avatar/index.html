@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -81,7 +81,7 @@
   #context .meta.bad { color:var(--err); }
   .btn-sm.primary { background:var(--accent); color:var(--on-accent); }
   .btn-sm[disabled] { opacity:.45; cursor:default; }
-  body.dropping::after { content:"松手导入这份报告"; position:fixed; inset:12px; z-index:9; display:grid; place-items:center; border-radius:20px;
+  body.dropping::after { content:"Drop to import this report"; position:fixed; inset:12px; z-index:9; display:grid; place-items:center; border-radius:20px;
     border:2px dashed var(--accent); background:color-mix(in srgb, var(--bg2) 70%, transparent); font-size:18px; font-weight:600; }
   #onepager .doc { font-size:14px; line-height:1.65; }
   #onepager .doc h1 { font-size:17px; margin:0 0 6px; }
@@ -112,7 +112,7 @@
   #captions { position:fixed; z-index:2; left:50%; transform:translateX(-50%); bottom:calc(132px + var(--safe-b));
     width:min(760px, calc(100vw - 32px)); display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; pointer-events:none; }
   #you { color:var(--text-2); font-size:14px; max-width:100%; }
-  #you:not(:empty)::before { content:"你　"; color:var(--text-3); font-size:12px; }
+  #you:not(:empty)::before { content:"You  "; color:var(--text-3); font-size:12px; }
   #him { font-size:20px; font-weight:500; line-height:1.45; text-wrap:balance; text-shadow:0 1px 12px rgba(0,0,0,.35); }
   body[data-bg="light"] #him { text-shadow:none; }
   #him .who { display:block; width:max-content; margin:0 auto 4px; font-size:11px; font-weight:650; letter-spacing:.1em; color:var(--accent); }
@@ -125,7 +125,7 @@
   body[data-mode="pitch"] #pitchCard { display:flex; }
   #pitchCard .lbl { color:var(--text-3); white-space:nowrap; }
   #pitchSrc { max-width:180px; overflow:hidden; text-overflow:ellipsis; }
-  /* ---------- 今天整理 (topics of the day) ---------- */
+  /* ---------- Sort my day (topics of the day) ---------- */
   #tpHint { font-size:12px; color:var(--text-3); margin:4px 0 6px; line-height:1.5; }
   #tpHint.bad { color:var(--err); }
   .tp { padding:12px 0; border-bottom:1px solid var(--border); }
@@ -286,39 +286,39 @@
 <header id="top">
   <div class="brand">
     <span class="name">Stanley</span>
-    <span class="status glass"><i></i><span id="stateName">连接中</span></span>
-    <span id="practiceTag">练习中</span>
+    <span class="status glass"><i></i><span id="stateName">Connecting</span></span>
+    <span id="practiceTag">Practice on</span>
   </div>
-  <nav id="modes" class="glass" role="tablist" aria-label="模式">
-    <button role="tab" data-mode="agent" title="把你说的话发给终端里的 Claude Code"><svg><use href="#i-term"/></svg>Claude Code</button>
-    <button role="tab" data-mode="stanley" title="和 Stanley 聊天"><svg><use href="#i-chat"/></svg>Stanley</button>
-    <button role="tab" data-mode="panel" title="智库：几位不同社会位置的人一起帮你分析"><svg><use href="#i-panel"/></svg>智库</button>
-    <button role="tab" data-mode="notes" title="笔记：只记录，不回答"><svg><use href="#i-note"/></svg>笔记</button>
-    <button role="tab" data-mode="pitch" title="练习：读完后讲给老板、客户、面试官或投资人听，被追问，最后拿到点评"><svg><use href="#i-target"/></svg>练习</button>
+  <nav id="modes" class="glass" role="tablist" aria-label="Mode">
+    <button role="tab" data-mode="agent" title="Send what you say to Claude Code in the terminal"><svg><use href="#i-term"/></svg>Claude Code</button>
+    <button role="tab" data-mode="stanley" title="Chat with Stanley"><svg><use href="#i-chat"/></svg>Stanley</button>
+    <button role="tab" data-mode="panel" title="Panel: people from different walks of life help you think it through"><svg><use href="#i-panel"/></svg>Panel</button>
+    <button role="tab" data-mode="notes" title="Notes: only writes down, never answers"><svg><use href="#i-note"/></svg>Notes</button>
+    <button role="tab" data-mode="pitch" title="Practice: pitch what you read to a boss, client, interviewer or investor, take their questions, get feedback"><svg><use href="#i-target"/></svg>Practice</button>
   </nav>
   <div class="actions">
-    <button id="logBtn" class="icon glass" aria-expanded="false" aria-controls="log" title="对话记录"><svg><use href="#i-log"/></svg></button>
-    <button id="gear" class="icon glass" aria-expanded="false" aria-controls="settings" title="设置"><svg><use href="#i-gear"/></svg></button>
+    <button id="logBtn" class="icon glass" aria-expanded="false" aria-controls="log" title="Conversation"><svg><use href="#i-log"/></svg></button>
+    <button id="gear" class="icon glass" aria-expanded="false" aria-controls="settings" title="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
 </header>
 
 <div id="context" class="glass">
-  <span class="t" id="readingNow">还没设置在读什么</span>
+  <span class="t" id="readingNow">Not reading anything yet</span>
   <span class="meta" id="readingMeta"></span>
-  <button class="btn-sm" id="readingEdit" type="button">设置</button>
-  <button class="btn-sm" id="newBtn" type="button" title="开始读一份新报告：之后说的话都归到它下面">新报告</button>
-  <button class="btn-sm" id="dayBtn" type="button" title="把今天说的话按话题分开，各自整理成报告">整理今天</button>
-  <button class="btn-sm" id="discussBtn" type="button" title="让智库接着你最近的判断补充">智库补充</button>
-  <button class="btn-sm primary" id="finishBtn" type="button" title="整理成一页纸，存进 Obsidian">读完了</button>
+  <button class="btn-sm" id="readingEdit" type="button">Set</button>
+  <button class="btn-sm" id="newBtn" type="button" title="Start a new report: everything you say after this belongs to it">New report</button>
+  <button class="btn-sm" id="dayBtn" type="button" title="Split today's talk by topic and turn each into a report">Sort my day</button>
+  <button class="btn-sm" id="discussBtn" type="button" title="Let the panel build on your latest takes">Ask the panel</button>
+  <button class="btn-sm primary" id="finishBtn" type="button" title="Write a one-pager into Obsidian">Done reading</button>
 </div>
 
 <div id="pitchCard" class="glass">
   <span class="lbl" id="pitchSrc"></span>
-  <span class="lbl">讲给</span>
+  <span class="lbl">Pitch to</span>
   <div class="seg" id="scenarios"></div>
   <span id="pitchTimer"></span>
-  <button class="btn-sm primary" id="pitchStart" type="button">开始</button>
-  <button class="btn-sm" id="pitchEnd" type="button" hidden>结束并点评</button>
+  <button class="btn-sm primary" id="pitchStart" type="button">Start</button>
+  <button class="btn-sm" id="pitchEnd" type="button" hidden>End and review</button>
 </div>
 
 <section id="captions" aria-live="polite">
@@ -330,79 +330,79 @@
 
 <footer id="dock">
   <div class="dock-inner glass">
-    <button id="hf" type="button" aria-pressed="false" title="免提：不用按键，直接说话，可以随时打断"><span class="sw"></span><span class="lab">免提</span></button>
-    <button id="mic" type="button" title="点一下或按住空格说话" aria-label="说话"><svg><use href="#i-mic"/></svg></button>
+    <button id="hf" type="button" aria-pressed="false" title="Hands-free: just talk, no key needed; interrupt any time"><span class="sw"></span><span class="lab">Hands-free</span></button>
+    <button id="mic" type="button" title="Click, or hold Space, to talk" aria-label="Talk"><svg><use href="#i-mic"/></svg></button>
     <form id="controls">
-      <input id="txt" autocomplete="off" placeholder="打字给 Claude Code…">
-      <button id="send" class="icon" type="submit" title="发送" aria-label="发送"><svg><use href="#i-send"/></svg></button>
+      <input id="txt" autocomplete="off" placeholder="Type to Claude Code…">
+      <button id="send" class="icon" type="submit" title="Send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
     </form>
   </div>
   <div id="hint"></div>
 </footer>
 
-<aside id="log" class="sheet glass" hidden aria-label="对话记录">
-  <header><h2>对话记录</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
-  <div class="body"><ol id="logList"></ol><div class="empty" id="logEmpty">这次打开页面后的对话会出现在这里。<br>完整记录在 Obsidian 的每日笔记里。</div></div>
+<aside id="log" class="sheet glass" hidden aria-label="Conversation">
+  <header><h2>Conversation</h2><button class="icon" data-close title="Close"><svg><use href="#i-x"/></svg></button></header>
+  <div class="body"><ol id="logList"></ol><div class="empty" id="logEmpty">Conversation since you opened this page shows up here.<br>The full log is in your daily note in Obsidian.</div></div>
 </aside>
 
-<aside id="onepager" class="sheet glass" hidden aria-label="一页纸">
-  <header><h2 id="opTitle">一页纸</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+<aside id="onepager" class="sheet glass" hidden aria-label="One-pager">
+  <header><h2 id="opTitle">One-pager</h2><button class="icon" data-close title="Close"><svg><use href="#i-x"/></svg></button></header>
   <div class="body"><div class="doc" id="opDoc"></div></div>
-  <footer><button class="btn primary" id="opCopy" type="button">复制</button><a class="btn" id="opOpen" href="#">在 Obsidian 打开</a></footer>
+  <footer><button class="btn primary" id="opCopy" type="button">Copy</button><a class="btn" id="opOpen" href="#">Open in Obsidian</a></footer>
 </aside>
 
-<aside id="topics" class="sheet glass" hidden aria-label="今天整理">
-  <header><h2>今天整理</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+<aside id="topics" class="sheet glass" hidden aria-label="Sort my day">
+  <header><h2>Sort my day</h2><button class="icon" data-close title="Close"><svg><use href="#i-x"/></svg></button></header>
   <div class="body"><p id="tpHint"></p><div id="tpList"></div><datalist id="tpTitles"></datalist></div>
-  <footer><button class="btn" id="tpSplit" type="button">重新拆分</button><button class="btn primary" id="tpSave" type="button">生成报告</button><a class="btn" id="tpOpen" href="#" hidden>今天的索引</a></footer>
+  <footer><button class="btn" id="tpSplit" type="button">Split again</button><button class="btn primary" id="tpSave" type="button">Write reports</button><a class="btn" id="tpOpen" href="#" hidden>Today's index</a></footer>
 </aside>
 
-<aside id="settings" class="sheet glass" hidden aria-label="设置">
-  <header><h2>设置</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+<aside id="settings" class="sheet glass" hidden aria-label="Settings">
+  <header><h2>Settings</h2><button class="icon" data-close title="Close"><svg><use href="#i-x"/></svg></button></header>
   <div class="tabs" role="tablist">
-    <button role="tab" data-tab="talk" aria-selected="true">对话</button>
-    <button role="tab" data-tab="table">智库</button>
-    <button role="tab" data-tab="look">外观</button>
-    <button role="tab" data-tab="usage">用量</button>
+    <button role="tab" data-tab="talk" aria-selected="true">Chat</button>
+    <button role="tab" data-tab="table">Panel</button>
+    <button role="tab" data-tab="look">Look</button>
+    <button role="tab" data-tab="usage">Usage</button>
   </div>
   <div class="body">
     <div class="tab" data-tab="talk">
       <div class="group">
-        <div class="row"><div class="lbl"><div>回答语言</div><small>你说什么语言都可以</small></div>
-          <div class="seg" id="lang"><button data-l="auto">自动</button><button data-l="zh">中文</button><button data-l="en">EN</button></div></div>
+        <div class="row"><div class="lbl"><div>Reply language</div><small>Speak in any language</small></div>
+          <div class="seg" id="lang"><button data-l="auto">Auto</button><button data-l="zh">Chinese</button><button data-l="en">EN</button></div></div>
       </div>
       <div class="group">
-        <div class="row"><div class="lbl"><div>停顿多久算说完</div><small>念报告时调长一点，免得被打断</small></div>
+        <div class="row"><div class="lbl"><div>Pause that ends your turn</div><small>Make it longer when reading a report aloud</small></div>
           <span><input id="pause" type="range" min="1" max="6" step="0.5"> <b id="pauseVal" style="font-variant-numeric:tabular-nums"></b></span></div>
       </div>
       <div class="group" id="readingGroup">
-        <h3>在读的材料（笔记模式）</h3>
+        <h3>What you're reading (Notes mode)</h3>
         <form id="reading" class="stack">
-          <input class="field" id="rTitle" placeholder="报告 / 论文标题">
-          <input class="field" id="rSource" placeholder="链接或文件路径（PDF、网页、Word 都行）">
-          <input class="field" id="rKeys" placeholder="容易听错的人名、术语（可选）">
-          <div class="btns"><button class="btn primary" type="submit">保存</button><button class="btn" type="button" id="rFile">选文件…</button><button class="btn" type="button" id="rClear">清除</button></div>
+          <input class="field" id="rTitle" placeholder="Report / paper title">
+          <input class="field" id="rSource" placeholder="Link or file path (PDF, web page or Word)">
+          <input class="field" id="rKeys" placeholder="Names and terms that are easy to mishear (optional)">
+          <div class="btns"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="rFile">Choose file…</button><button class="btn" type="button" id="rClear">Clear</button></div>
           <input type="file" id="rFileIn" accept=".pdf,.docx,.doc,.html,.htm,.md,.txt" hidden>
         </form>
-        <small class="note">也可以直接把 PDF 拖进页面。读完一节先说一两句你的判断；点「智库补充」听他们接着说；全部读完点「读完了」，生成一页纸存进 Stanley/Reading。</small>
+        <small class="note">You can also drop a PDF on the page. After each section, say a sentence or two of your own take; press "Ask the panel" to hear them build on it; when you finish, press "Done reading" for a one-pager in Stanley/Reading.</small>
       </div>
       <div class="group">
-        <div class="row"><div class="lbl"><div>练习模式</div><small>保留录音，分析语速、停顿、口头禅和音高</small></div>
-          <button class="toggle" id="practice" aria-label="练习模式"></button></div>
+        <div class="row"><div class="lbl"><div>Speaking practice</div><small>Keeps recordings and analyses pace, pauses, filler words and pitch</small></div>
+          <button class="toggle" id="practice" aria-label="Speaking practice"></button></div>
       </div>
     </div>
     <div class="tab" data-tab="table" hidden>
       <div class="group">
-        <h3>谁坐在桌边</h3>
+        <h3>Who sits at the table</h3>
         <div class="grid members" id="members"></div>
-        <small class="note">三到五位效果最好。人设和知识库在 Obsidian 的 Stanley/Personas 里修改。</small>
+        <small class="note">Three to five works best. Edit personas and their knowledge in Stanley/Personas in Obsidian.</small>
       </div>
     </div>
     <div class="tab" data-tab="look" hidden>
-      <div class="group"><h3>形象</h3><div class="grid" id="looks"></div>
-        <small class="note">把 .vrm 文件拖进页面可以试自己的角色（VRoid Hub 等）。</small></div>
-      <div class="group"><h3>强调色</h3><div class="swatches" id="accents"></div></div>
-      <div class="group"><h3>背景</h3><div class="seg" id="bgs"></div></div>
+      <div class="group"><h3>Character</h3><div class="grid" id="looks"></div>
+        <small class="note">Drop a .vrm file on the page to try your own character (VRoid Hub and others).</small></div>
+      <div class="group"><h3>Accent</h3><div class="swatches" id="accents"></div></div>
+      <div class="group"><h3>Background</h3><div class="seg" id="bgs"></div></div>
     </div>
     <div class="tab" data-tab="usage" hidden>
       <div class="group" id="usage"></div>
@@ -489,7 +489,7 @@ async function setPanel(on) {
     const inner = (LOOKS[p.look] || LOOKS.stanley).make();
     const holder = new THREE.Group(); holder.add(inner.group); stage.add(holder);
     const plate = document.createElement("div"); plate.className = "plate glass";
-    plate.innerHTML = `<b>${esc(p.label)}</b><small>${esc(p.title || p.name)}</small>`; $("plates").append(plate);
+    plate.innerHTML = `<b>${esc(p.label)}</b>` + (p.title && p.title !== p.label ? `<small>${esc(p.title)}</small>` : ""); $("plates").append(plate);
     return { ...p, inner: inner.group, av: { group: holder, update: f => inner.update(f) }, plate };
   });
   layoutPanel();
@@ -506,7 +506,7 @@ function placePlates() {
 }
 
 /* ---------------- settings: usage, members, looks, theme ---------------- */
-const KIND = { live:"Stanley 对话", panel:"智库", agent:"Claude Code", summary:"每日总结", "persona-memory":"人格记忆", practice:"练习报告", chat:"对话", other:"其他" };
+const KIND = { live:"Stanley chat", panel:"Panel", agent:"Claude Code", summary:"Daily summary", "persona-memory":"Persona memory", practice:"Practice report", chat:"Chat", other:"Other" };
 async function showUsage() {
   try {
     const u = await (await fetch("/api/usage")).json();
@@ -515,9 +515,9 @@ async function showUsage() {
     const rows = Object.entries(u.month.by).sort((a, b) => b[1].usd - a[1].usd)
       .map(([k, v]) => `<tr><td>${esc(KIND[k] || k)}</td><td>${$u(u.today.by[k]?.usd || 0)}</td><td>${$u(v.usd)}</td><td>${tok(v.tokens)}</td></tr>`).join("");
     const sub = u.plan && u.plan !== "api" && u.plan !== "unknown";
-    $("usage").innerHTML = `<div class="stat"><div><b>${$u(u.today.usd)}</b><span>今天</span></div><div><b>${$u(u.month.usd)}</b><span>本月</span></div><div><b>${tok(u.month.tokens)}</b><span>本月 tokens</span></div></div>`
-      + `<table class="usage"><tr><th>用途</th><th>今天</th><th>本月</th><th>tokens</th></tr>${rows}</table>`
-      + `<small class="note">${sub ? `你用的是 Claude ${esc(u.plan[0].toUpperCase() + u.plan.slice(1))} 订阅：不另外扣钱，占用订阅额度。金额是同样用量按 API 价格算的等价费用。` : "按 API 价格计费。"} Claude Code 一行按对话记录估算。</small>`;
+    $("usage").innerHTML = `<div class="stat"><div><b>${$u(u.today.usd)}</b><span>Today</span></div><div><b>${$u(u.month.usd)}</b><span>This month</span></div><div><b>${tok(u.month.tokens)}</b><span>Tokens this month</span></div></div>`
+      + `<table class="usage"><tr><th>Use</th><th>Today</th><th>This month</th><th>Tokens</th></tr>${rows}</table>`
+      + `<small class="note">${sub ? `You are on a Claude ${esc(u.plan[0].toUpperCase() + u.plan.slice(1))} subscription: no extra charge, it uses your plan's allowance. Amounts are what the same usage would cost at API prices.` : "Billed at API prices."} The Claude Code row is estimated from the conversation log.</small>`;
   } catch { $("usage").textContent = "—"; }
 }
 showUsage(); setInterval(showUsage, 60000);
@@ -546,7 +546,7 @@ function resize() {
 addEventListener("resize", resize); resize();
 
 const ACCENTS = { sky:"#5aa9ff", mint:"#3ddcb0", violet:"#a98bff", coral:"#ff8a6b", gold:"#f5c14b", rose:"#ff7aa8" };
-const BGS = { night:"夜", dusk:"暮", mint:"林", light:"浅" };
+const BGS = { night:"Night", dusk:"Dusk", mint:"Forest", light:"Light" };
 let accent = new THREE.Color(ACCENTS.sky);
 function addLook(id, l) {
   LOOKS[id] = l;
@@ -555,7 +555,7 @@ function addLook(id, l) {
 }
 // short greeting in the new voice (not logged to the vault)
 function preview(id) { ac(); post("/api/say", { text: `Hi, I'm ${LOOKS[id].label}.`, log: false }); }
-const vrmErr = e => { $("err").textContent = "VRM 加载失败：" + e.message; };
+const vrmErr = e => { $("err").textContent = "Could not load the VRM: " + e.message; };
 for (const [id, l] of Object.entries({ ...LOOKS })) addLook(id, l);
 // ready-made characters: every avatar/models/*.vrm, plus drag & drop your own .vrm
 const vrmModels = await fetch("/api/models").then(r => r.json()).catch(() => []);
@@ -620,17 +620,17 @@ let readingSt = {};
 function showReading(r, st, note) {
   if (st) readingSt = st;
   const has = !!r?.title;
-  $("readingNow").innerHTML = has ? `正在读　<b>${esc(r.title)}</b>` : "还没设置在读什么　·　可以把 PDF 拖进来";
-  const k = readingSt.chars ? (readingSt.chars >= 10000 ? Math.round(readingSt.chars / 1000) + "k" : readingSt.chars) + " 字" : (r?.source ? "原文导入中…" : "没有原文");
+  $("readingNow").innerHTML = has ? `Reading  <b>${esc(r.title)}</b>` : "Not reading anything yet  ·  drop a PDF here";
+  const k = readingSt.chars ? (readingSt.chars >= 10000 ? Math.round(readingSt.chars / 1000) + "k" : readingSt.chars) + " chars" : (r?.source ? "Importing the text…" : "No source text");
   $("readingMeta").className = "meta" + (note?.bad ? " bad" : "");
-  $("readingMeta").textContent = !has ? "" : note?.text || `${k} · ${readingSt.judgments || 0} 条判断`;
-  $("readingEdit").textContent = has ? "修改" : "设置";
-  $("pitchSrc").textContent = has ? `《${r.title}》` : "先在笔记里选好材料";
-  $("pitchSrc").title = has ? "练习用这份材料和它的一页纸" : "";
+  $("readingMeta").textContent = !has ? "" : note?.text || `${k} · ${readingSt.judgments || 0} takes`;
+  $("readingEdit").textContent = has ? "Edit" : "Set";
+  $("pitchSrc").textContent = has ? `“${r.title}”` : "Pick what you're reading in Notes first";
+  $("pitchSrc").title = has ? "Practice uses this report and its one-pager" : "";
   $("discussBtn").hidden = $("finishBtn").hidden = !has;
   $("discussBtn").disabled = !readingSt.judgments;
   $("finishBtn").disabled = !readingSt.judgments && !readingSt.chars;
-  $("finishBtn").title = readingSt.judgments || readingSt.chars ? "整理成一页纸，存进 Obsidian" : "先读一段，或说一两句你的判断";
+  $("finishBtn").title = readingSt.judgments || readingSt.chars ? "Write a one-pager into Obsidian" : "Read a section first, or say a sentence or two of your own take";
   if (r) { $("rTitle").value = r.title || ""; $("rSource").value = r.source || ""; $("rKeys").value = r.keywords || ""; }
 }
 let curReading = null;
@@ -639,14 +639,14 @@ async function setReading(title, source, keywords) {
   curReading = j.reading; showReading(j.reading, j.status);
 }
 async function uploadReport(f) {
-  showReading(curReading?.title ? curReading : { title: f.name.replace(/\.[^.]+$/, ""), source: f.name }, { ...readingSt, chars: 0 }, { text: "原文导入中…" });
+  showReading(curReading?.title ? curReading : { title: f.name.replace(/\.[^.]+$/, ""), source: f.name }, { ...readingSt, chars: 0 }, { text: "Importing the text…" });
   const j = await (await fetch("/api/reading/upload", { method:"POST", headers:{ "Content-Type": f.type || "application/octet-stream",
     "X-Filename": encodeURIComponent(f.name) }, body: f })).json();
-  curReading = j.reading; showReading(j.reading, j.status, { text: "原文导入中…" });
+  curReading = j.reading; showReading(j.reading, j.status, { text: "Importing the text…" });
 }
 $("rFile").onclick = () => $("rFileIn").click();
 $("rFileIn").onchange = e => { const f = e.target.files[0]; if (f) uploadReport(f); e.target.value = ""; };
-// 智库补充: the panel speaks, then you're back in notes
+// Ask the panel: the panel speaks, then you're back in notes
 let backToNotes = false;
 $("discussBtn").onclick = async () => {
   ac(); backToNotes = true;
@@ -655,8 +655,8 @@ $("discussBtn").onclick = async () => {
   if (j.error) { backToNotes = false; await setAppMode("notes"); $("err").textContent = j.error; }
 };
 $("finishBtn").onclick = async () => { $("finishBtn").disabled = true; await post("/api/reading/finish", {}); };
-/* 今天整理: the day's talk, split into topics; you rename / merge / skip, then it's written to Obsidian */
-const TP_KINDS = { reading:"读的", activity:"做的事", idea:"想法", skip:"不要" };
+/* Sort my day: the day's talk, split into topics; you rename / merge / skip, then it's written to Obsidian */
+const TP_KINDS = { reading:"Read", activity:"Did", idea:"Idea", skip:"Skip" };
 let tp = null;
 function tpHint(t, bad = false) { $("tpHint").textContent = t; $("tpHint").className = bad ? "bad" : ""; }
 function tpBusy(b) { $("tpSplit").disabled = $("tpSave").disabled = b; }
@@ -667,7 +667,7 @@ async function openTopics() {
 }
 async function splitTopics() {
   tpBusy(true); $("tpList").innerHTML = ""; $("tpOpen").hidden = true;
-  tpHint("正在按话题拆分今天说的话…（十几秒）");
+  tpHint("Splitting today's talk by topic… (10-20 s)");
   const j = await (await post("/api/topics/propose", {})).json().catch(e => ({ error: String(e) }));
   tpBusy(false);
   if (j.error) return tpHint(j.error, true);
@@ -680,21 +680,21 @@ function span(items) {
 function renderTopics(j) {
   tp = j; tpBusy(false);
   const done = !!j.applied;
-  tpHint(done ? `报告已存进 Obsidian（${j.applied.slice(11, 16)}）。点「看报告」查看，也可以直接生成一页纸或拿去练习。之后又读了新内容，可以再「重新拆分」。`
-              : "第一步：确认今天读了哪些东西。标题可以改，两条改成同一个标题就会合并，不需要的选「不要」。确认好点「生成报告」，每一份会整理成章节分明的报告（大约一分钟）。");
+  tpHint(done ? `Reports saved to Obsidian (${j.applied.slice(11, 16)}). Press "View report" to read one, or go straight to a one-pager or practice. If you read more later, press "Split again".`
+              : "Step 1: check what you read today. Rename titles freely; give two rows the same title to merge them; mark the rest \"Skip\". Then press \"Write reports\" and each becomes a report organized by section (about a minute).");
   $("tpOpen").hidden = !j.index; $("tpOpen").href = j.index || "#";
   $("tpTitles").innerHTML = j.topics.map(t => `<option value="${esc(t.title)}">`).join("");
-  const lines = items => `<details><summary>看原话（${items.length} 句）</summary><ol>${items.map(i =>
+  const lines = items => `<details><summary>Your words (${items.length} lines)</summary><ol>${items.map(i =>
     `<li><b>${esc(tp.entries[i]?.time)}</b> ${esc(tp.entries[i]?.text)}</li>`).join("")}</ol></details>`;
   $("tpList").innerHTML = j.topics.map((t, i) => `<div class="tp" data-i="${i}">
       <div class="top"><select class="field k">${Object.entries(TP_KINDS).map(([k, v]) => `<option value="${k}"${k === t.kind ? " selected" : ""}>${v}</option>`).join("")}</select>
       <input class="field t" list="tpTitles" value="${esc(t.title)}"></div>
-      <div class="sum">${esc(span(t.items))}${t.existing ? " · 接着之前读的" : ""}${t.summary ? " · " + esc(t.summary) : ""}</div>
+      <div class="sum">${esc(span(t.items))}${t.existing ? " · continues an earlier read" : ""}${t.summary ? " · " + esc(t.summary) : ""}</div>
       ${lines(t.items)}
-      ${done && t.kind !== "activity" ? `<div class="acts">${t.report ? `<button class="btn-sm primary" data-act="view">看报告</button>` : ""}<button class="btn-sm" data-act="finish">读完了 → 一页纸</button>
-        <button class="btn-sm" data-act="pitch">拿它练习</button>${t.obsidian ? `<a class="btn-sm" href="${esc(t.obsidian)}">口述整理</a>` : ""}</div>` : ""}
+      ${done && t.kind !== "activity" ? `<div class="acts">${t.report ? `<button class="btn-sm primary" data-act="view">View report</button>` : ""}<button class="btn-sm" data-act="finish">Done reading → one-pager</button>
+        <button class="btn-sm" data-act="pitch">Practice with it</button>${t.obsidian ? `<a class="btn-sm" href="${esc(t.obsidian)}">Spoken notes</a>` : ""}</div>` : ""}
     </div>`).join("")
-    + (j.skip?.length ? `<div class="tp off"><div class="sum">没归类的话</div>${lines(j.skip)}</div>` : "");
+    + (j.skip?.length ? `<div class="tp off"><div class="sum">Not sorted</div>${lines(j.skip)}</div>` : "");
   document.querySelectorAll("#tpList .tp[data-i] select").forEach(s => s.onchange = () => s.closest(".tp").classList.toggle("off", s.value === "skip"));
   document.querySelectorAll("#tpList [data-act]").forEach(b => b.onclick = async () => {
     const t = tp.topics[+b.closest(".tp").dataset.i];
@@ -707,10 +707,10 @@ function renderTopics(j) {
 }
 $("dayBtn").onclick = openTopics;
 $("newBtn").onclick = async () => {
-  const title = (prompt("新报告叫什么？（之后说的话都会归到它下面）", "") || "").trim();
+  const title = (prompt("What is the new report called? (everything you say after this belongs to it)", "") || "").trim();
   if (!title) return;
   const j = await (await post("/api/reading", { title, source: "", keywords: "", fresh: true })).json();
-  curReading = j.reading; showReading(j.reading, j.status, { text: "开始读，之后说的话都归到这份报告" });
+  curReading = j.reading; showReading(j.reading, j.status, { text: "Started: what you say now belongs to this report" });
 };
 $("tpSplit").onclick = splitTopics;
 $("tpSave").onclick = async () => {
@@ -719,14 +719,14 @@ $("tpSave").onclick = async () => {
     const t = tp.topics[+d.dataset.i];
     return { title: d.querySelector(".t").value.trim(), kind: d.querySelector(".k").value, items: t.items, summary: t.summary };
   }).filter(t => t.kind !== "skip" && t.title);
-  if (!rows.length) return tpHint("没有要保存的话题", true);
-  tpBusy(true); tpHint("正在把每个话题整理成报告，写进 Obsidian…（大约一分钟，可以先做别的）");
+  if (!rows.length) return tpHint("No topics to save", true);
+  tpBusy(true); tpHint("Writing each topic up as a report in Obsidian… (about a minute; carry on with something else)");
   const j = await (await post("/api/topics/apply", { topics: rows })).json().catch(e => ({ error: String(e) }));
   if (j.error) { tpBusy(false); tpHint(j.error, true); }
 };
 function md(t) {  // just enough Markdown for the one-pager
   return t.split("\n").map(l => {
-    const x = esc(l).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/「(.+?)」/g, "「<b>$1</b>」").replace(/（待核实）/g, '<span class="unv">（待核实）</span>');
+    const x = esc(l).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(&quot;|")(.+?)\1/g, "&quot;<b>$2</b>&quot;").replace(/\(to verify\)/g, '<span class="unv">(to verify)</span>');
     if (l.startsWith("# ")) return `<h1>${x.slice(2)}</h1>`;
     if (l.startsWith("#### ")) return `<h4>${x.slice(5)}</h4>`;
     if (l.startsWith("### ")) return `<h2>${x.slice(4)}</h2>`;
@@ -740,12 +740,12 @@ function md(t) {  // just enough Markdown for the one-pager
 let opText = "";
 function showOnePager(ev) {
   opText = ev.text; $("opDoc").innerHTML = md(ev.text); $("opOpen").href = ev.obsidian || "#";
-  $("opTitle").textContent = ev.kind === "coach" ? "练习反馈" : ev.kind === "report" ? "读书报告" : "一页纸";
+  $("opTitle").textContent = ev.kind === "coach" ? "Practice feedback" : ev.kind === "report" ? "Reading report" : "One-pager";
   if (ev.kind === "report") return openSheet("onepager", null, true);
   openSheet("onepager", null, true);
-  logLine("bot", ev.kind === "coach" ? "练习反馈" : "一页纸", ev.kind === "coach" ? "点评已存进 Obsidian 的 Stanley/Pitch" : `《${ev.title}》已存进 Obsidian`);
+  logLine("bot", ev.kind === "coach" ? "Practice feedback" : "One-pager", ev.kind === "coach" ? "Feedback saved to Stanley/Pitch in Obsidian" : `“${ev.title}” saved to Obsidian`);
 }
-$("opCopy").onclick = async () => { try { await navigator.clipboard.writeText(opText); $("opCopy").textContent = "已复制"; setTimeout(() => $("opCopy").textContent = "复制", 1500); } catch {} };
+$("opCopy").onclick = async () => { try { await navigator.clipboard.writeText(opText); $("opCopy").textContent = "Copied"; setTimeout(() => $("opCopy").textContent = "Copy", 1500); } catch {} };
 $("reading").onsubmit = e => { e.preventDefault(); setReading($("rTitle").value, $("rSource").value, $("rKeys").value); };
 $("rClear").onclick = () => setReading("", "", "");
 $("readingEdit").onclick = () => { openSheet("settings", "talk"); $("rTitle").focus(); };
@@ -754,7 +754,7 @@ fetch("/api/state").then(r => r.json()).then(s => { setPractice(!!s.practice, fa
 
 /* ---------------- state ---------------- */
 const STATE_COL = { listening:"#3ddc84", thinking:"#f5b942" };
-const STATE_ZH = { idle:"待机", listening:"在听", thinking:"思考中", speaking:"在说", offline:"离线" };
+const STATE_ZH = { idle:"Idle", listening:"Listening", thinking:"Thinking", speaking:"Speaking", offline:"Offline" };
 let mode = "idle", level = 0, mouthOpen = 0, blinkT = 3, blink = 0;
 const gaze = { x:0, y:0 }, gazeT = { x:0, y:0 };
 function setMode(m) {
@@ -842,13 +842,13 @@ function stopSpeaking() {
 // notes   = hands-free dictation, nothing answers
 let appMode = "agent";
 const HINTS = {
-  agent:   () => `按住 <kbd>空格</kbd> 说话，松开就发给终端里的 Claude Code`,
-  stanley: () => liveOn ? `免提中：直接说，随时可以打断他` : `按住 <kbd>空格</kbd> 和 Stanley 说话，或打开免提`,
-  panel:   () => (liveOn ? `免提中：直接说，随时可以打断` : `按住 <kbd>空格</kbd> 说话，或打开免提`) + `　·　点名可以让某人先说，比如「让媒体说说」`,
-  notes:   () => `读完一节，先说一两句你的判断　·　我只记录不回答　·　停顿 3 秒算一段`,
-  pitch:   () => pitchSt.active ? `先讲结论：发现了什么、为什么重要、建议做什么　·　被追问时正面回答` : `选一个对象，点「开始」，用一分钟讲你的发现`,
+  agent:   () => `Hold <kbd>Space</kbd> to talk; release to send it to Claude Code in the terminal`,
+  stanley: () => liveOn ? `Hands-free: just talk, interrupt him any time` : `Hold <kbd>Space</kbd> to talk to Stanley, or turn on hands-free`,
+  panel:   () => (liveOn ? `Hands-free: just talk, interrupt any time` : `Hold <kbd>Space</kbd> to talk, or turn on hands-free`) + `  ·  say a name to pick who answers, e.g. "let Media answer"`,
+  notes:   () => `After each section, say a sentence or two of your own take  ·  I only write, never answer  ·  a 3 s pause ends a note`,
+  pitch:   () => pitchSt.active ? `Lead with the conclusion: what you found, why it matters, what you propose  ·  answer questions directly` : `Pick who you pitch to, press "Start", and pitch your findings in one minute`,
 };
-const PLACEHOLDER = { agent:"打字给 Claude Code…", stanley:"打字给 Stanley…", panel:"打字给智库…", notes:"打字记一条笔记…", pitch:"打字回答…" };
+const PLACEHOLDER = { agent:"Type to Claude Code…", stanley:"Type to Stanley…", panel:"Type to the panel…", notes:"Type a note…", pitch:"Type your answer…" };
 function chrome() {
   document.body.dataset.mode = appMode;
   document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === appMode)));
@@ -872,9 +872,9 @@ async function setAppMode(m, { restoring = false } = {}) {
 }
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { ac(); setAppMode(b.dataset.mode); });
 
-/* ---------------- practice (练习) ---------------- */
+/* ---------------- practice ---------------- */
 let pitchSt = { active:false, roles:{} }, scenario = store.get("scenario", "boss"), turnT0 = 0;
-const SCEN = { boss:"老板", client:"客户", interview:"面试官", investor:"投资人" };
+const SCEN = { boss:"Boss", client:"Client", interview:"Interviewer", investor:"Investor" };
 for (const [k, v] of Object.entries(SCEN)) {
   const b = document.createElement("button"); b.dataset.s = k; b.textContent = v;
   b.onclick = () => { if (pitchSt.active) return; scenario = k; store.set("scenario", k); showPitch(); };
@@ -911,7 +911,7 @@ async function startRec() {
     const ctx = ac();
     micStream ??= await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true } });
     if (!micAnalyser) { micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 1024; ctx.createMediaStreamSource(micStream).connect(micAnalyser); }
-  } catch (e) { $("err").textContent = "麦克风被拦截了：" + e.message; return; }
+  } catch (e) { $("err").textContent = "Microphone blocked: " + e.message; return; }
   if (playing) try { playing.stop(); } catch {}
   chunks = [];
   rec = new MediaRecorder(micStream, MediaRecorder.isTypeSupported("audio/webm") ? { mimeType:"audio/webm" } : {});
@@ -950,7 +950,7 @@ const VAD = { frame: 1024, preroll: 8, startFrames: 3, bargeFrames: 5, endMs: 25
 function showLang(l) { document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.l === l)); }
 document.querySelectorAll("#lang button").forEach(b => b.onclick = async () => showLang((await (await post("/api/lang", { lang: b.dataset.l })).json()).lang));
 fetch("/api/lang").then(r => r.json()).then(j => showLang(j.lang)).catch(() => {});
-function setPause(v) { v = +v || 2.5; VAD.endMs = v * 1000; store.set("pause", v); $("pause").value = v; $("pauseVal").textContent = v + " 秒"; }
+function setPause(v) { v = +v || 2.5; VAD.endMs = v * 1000; store.set("pause", v); $("pause").value = v; $("pauseVal").textContent = v + " s"; }
 $("pause").oninput = e => setPause(e.target.value);
 setPause(store.get("pause", 2.5));
 let liveNode, liveSrc, liveStream, floor = 0.004, voiced = 0, silentMs = 0, inTurn = false, turnMs = 0;
@@ -965,7 +965,7 @@ async function setLive(on, notes = false) {
   const ctx = ac();
   try {
     liveStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
-  } catch (e) { $("err").textContent = "麦克风被拦截了：" + e.message; return setLive(false); }
+  } catch (e) { $("err").textContent = "Microphone blocked: " + e.message; return setLive(false); }
   liveSrc = ctx.createMediaStreamSource(liveStream);
   liveNode = ctx.createScriptProcessor(VAD.frame, 1, 1);
   const sink = ctx.createGain(); sink.gain.value = 0; liveNode.connect(sink); sink.connect(ctx.destination);
@@ -1027,13 +1027,13 @@ es.onmessage = m => {
   if (ev.type === "lang") { showLang(ev.lang); return; }
   if (ev.type === "reading") { curReading = ev.reading; showReading(ev.reading, ev.status, ev.error ? { text: ev.error, bad: true } : null); if (ev.error) $("err").textContent = ev.error; else if (ev.text) $("info").textContent = ev.text; return; }
   if (ev.type === "onepager") { showOnePager(ev); refreshReading(); setMode(idleMode()); $("err").textContent = ""; $("info").textContent = ""; if (ev.kind === "coach") { pitchSt.active = false; showPitch(); } return; }
-  if (ev.type === "topics") { renderTopics(ev); refreshReading(); setMode(idleMode()); $("info").textContent = ""; logLine("bot", "今天整理", "已按话题存进 Obsidian"); return; }
+  if (ev.type === "topics") { renderTopics(ev); refreshReading(); setMode(idleMode()); $("info").textContent = ""; logLine("bot", "Sort my day", "Saved to Obsidian by topic"); return; }
   if (ev.type === "practice") { setPractice(ev.on, false); return; }
-  if (ev.type === "user" && ev.note) { $("you").textContent = ev.text; $("him").textContent = "✓ 已记下"; logLine("note", curReading?.title ? "读书笔记" : "笔记", ev.text); setMode(idleMode()); refreshReading(); return; }
-  if (ev.type === "user") { $("you").textContent = ev.text; $("him").textContent = ""; $("err").textContent = ""; logLine("me", "你", ev.text); }
+  if (ev.type === "user" && ev.note) { $("you").textContent = ev.text; $("him").textContent = "✓ Noted"; logLine("note", curReading?.title ? "Reading note" : "Note", ev.text); setMode(idleMode()); refreshReading(); return; }
+  if (ev.type === "user") { $("you").textContent = ev.text; $("him").textContent = ""; $("err").textContent = ""; logLine("me", "You", ev.text); }
   if (ev.type === "agent") { $("him").textContent = ev.text; logLine("bot", "Claude Code", ev.text); }
   if (ev.type === "error") { $("err").textContent = ev.text; $("info").textContent = ""; if (!$("topics").hidden) { tpBusy(false); tpHint(ev.text, true); } }
-  if (ev.type === "status") $("info").textContent = ev.text && /^[(（]/.test(ev.text) ? ev.text.replace("(nothing heard)", "（没听到声音）") : "";
+  if (ev.type === "status") $("info").textContent = ev.text && /^[(（]/.test(ev.text) ? ev.text : "";
   if (ev.type === "speak") logLine("bot", ev.label || (ev.live ? "Stanley" : "Claude Code"), ev.text, `${ev.gen}:${ev.speaker || ""}`);
   // several Stanley tabs open: only the one you last used plays sound (no echo)
   if (ev.type === "speak" && ev.owner && ev.owner !== CLIENT) { showSpeech(ev); return; }
@@ -1041,7 +1041,7 @@ es.onmessage = m => {
   if (ev.type === "live-done") { if (backToNotes) { backToNotes = false; whenQuiet(() => setAppMode("notes")); } return; }
   if (ev.type === "speak") {
     showSpeech(ev);
-    playSpeech(ev.audio).catch(e => { $("err").textContent = "声音没放出来：" + e.message + "（点一下页面再试）"; setMode("idle"); });
+    playSpeech(ev.audio).catch(e => { $("err").textContent = "Could not play audio: " + e.message + " (click the page and try again)"; setMode("idle"); });
     return;
   }
   if (ev.state && mode !== "listening" && !(mode === "speaking" && playing)) setMode(ev.state === "idle" ? idleMode() : ev.state);

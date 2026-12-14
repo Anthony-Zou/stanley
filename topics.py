@@ -1,4 +1,4 @@
-"""整理今天: sort a day of talking into topics, without needing the PDF.
+"""Sort my day: sort a day of talking into topics, without needing the PDF.
 
 You read reports out loud, say what you think, and tell Stanley what you did. All of it lands in
 the Daily note, mixed together. This module:
@@ -7,9 +7,9 @@ the Daily note, mixed together. This module:
                    article you read (matched to a reading you already have, if any), things you did,
                    and loose ideas. Nothing is written yet; the page lets you rename, merge or skip.
   2. apply(day, topics)  for each report / idea, one Haiku call (in parallel) writes
-                   Reading/<title> · 口述整理.md from what you read out loud (a section per day) and
-                   adds your judgments to Reading/<title>.md, so 读完了 (one-pager) and 练习 work
-                   from it. Then Daily/<day> 整理.md indexes the day: what you read, did, thought.
+                   Reading/<title> · Spoken notes.md from what you read out loud (a section per day) and
+                   adds your judgments to Reading/<title>.md, so "Done reading" (one-pager) and Practice work
+                   from it. Then Daily/<day> Day summary.md indexes the day: what you read, did, thought.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import stanley as S
 
 ENTRY = re.compile(r"^#### (\d\d:\d\d:\d\d) · \[\[([^\]|]+)(?:\|[^\]]*)?\]\][^\n]*\n(.*?)(?=^#### |^## |\Z)", re.M | re.S)
 MARKERS = ("📄", "🗂")  # lines Stanley wrote itself (one-pager done, day index)
-KINDS = {"reading": "读的", "activity": "做的事", "idea": "想法"}
+KINDS = {"reading": "Read", "activity": "Did", "idea": "Ideas"}
 PROMPT_CHARS = 30_000
 
 
@@ -33,7 +33,7 @@ def state_file(day: dt.date) -> Path:
 
 
 def index_file(day: dt.date) -> Path:
-    return S.DAILY / f"{day.isoformat()} 整理.md"
+    return S.DAILY / f"{day.isoformat()} Day summary.md"
 
 
 def entries(day: dt.date) -> list[dict]:
@@ -44,8 +44,8 @@ def entries(day: dt.date) -> list[dict]:
     out, marker = [], ""
     for t, who, text in ENTRY.findall(f.read_text(encoding="utf-8")):
         text = re.sub(r"!\[\[[^\]]+\]\]", "", text).strip()
-        m = re.match(r"📖 开始读《(.+)》", text)
-        if m and who == S.CFG["agent"]:  # 新报告: everything after this is about that report
+        m = re.match(r"📖 Started reading “(.+)”", text)
+        if m and who == S.CFG["agent"]:  # "New report": everything after this is about that report
             marker = m.group(1)
             continue
         if who != S.CFG["user"] or not text or text.startswith(MARKERS):
@@ -53,7 +53,7 @@ def entries(day: dt.date) -> list[dict]:
         m = re.match(r"📖 \[\[([^\]]+)\]\] · (.*)", text, re.S)
         reading = m.group(1) if m else ""
         text = (m.group(2) if m else text.lstrip("💭 ")).strip()
-        if len(re.sub(r"\W", "", text)) < 4:  # 喂喂 / okay / 嗯
+        if len(re.sub(r"\W", "", text)) < 4:  # "hello?" / okay / um
             continue
         out.append({"n": len(out) + 1, "time": t[:5], "text": text, "reading": reading, "marker": marker})
     return out
@@ -71,43 +71,48 @@ def _json(raw: str):
 
 
 # ------------------------------------------------------------------ 1. propose ----
-PROPOSE = """下面是{user}今天对 Stanley 说的话（按时间编号）。{user}会把读到的报告/文章念出来、说自己的判断，也会讲今天做了什么。
-请把这些话按话题分组。
+PROPOSE = """Below is what {user} said to Stanley today (numbered, in time order). {user} reads reports and articles
+out loud, says what they think, and also talks about what they did today.
+Group these lines by topic.
 
-已有的阅读笔记标题（同一份报告请直接用这个标题，不要另起名）：
+Existing reading-note titles (for the same report, use this exact title; don't make up a new one):
 {known}
 
-今天的话：
+Today's lines:
 {lines}
 
-只输出 JSON：
-{{"topics": [{{"title": "简短标题", "kind": "reading|activity|idea", "items": [编号...], "summary": "一句话说这组是什么"}}], "skip": [编号...]}}
+Output JSON only:
+{{"topics": [{{"title": "short title", "kind": "reading|activity|idea", "items": [numbers...], "summary": "one sentence on what this group is"}}], "skip": [numbers...]}}
 
-规则：
-- reading：读的一份报告或文章（念的原文 + 对它的判断放在一起）。标题用报告名，已有的就用已有标题；报告名太长就取主标题，不超过 50 个字符，不要副标题。
-- activity：今天做的事、见的人、开的会。
-- idea：和读的东西无关的独立想法。
-- 每个编号只放进一个组；测试麦克风、打招呼、没意义的碎句放进 skip。
-- 同一份报告分散在不同时间也合成一组。标注了【在读：X】的句子属于报告 X，标题就用 X；在读的报告换了，就是另一组。
-- 组宁少勿多，不要为一两句闲话单独建组（可放 skip）。"""
+Rules:
+- reading: one report or article that was read (the text read aloud + the takes on it together). Title = the
+  report's name, or the existing title if there is one; if the name is long, use the main title only, at
+  most 50 characters, no subtitle.
+- activity: things done today, people met, meetings.
+- idea: a stand-alone idea unrelated to what was read.
+- Each number goes in exactly one group; mic tests, greetings and meaningless fragments go in skip.
+- One report spread over different times is still one group. Lines tagged [reading: X] belong to report X
+  and use X as the title; when the report being read changes, it's a new group.
+- Prefer fewer groups. Don't make a group for one or two lines of small talk (skip them).
+- Write titles and summaries in {lang}."""
 
 
 def propose(day: dt.date | None = None) -> dict:
     day = day or dt.date.today()
     es = entries(day)
     if not es:
-        raise RuntimeError("今天还没有你说的话")
+        raise RuntimeError("Nothing from you today yet")
     lines, used = [], 0
     for e in es:
-        l = f"{e['n']}. [{e['time']}]" + (f"【在读：{e['reading'] or e.get('marker')}】" if e["reading"] or e.get("marker") else "") + " " + e["text"][:400]
+        l = f"{e['n']}. [{e['time']}]" + (f" [reading: {e['reading'] or e.get('marker')}]" if e["reading"] or e.get("marker") else "") + " " + e["text"][:400]
         used += len(l)
         if used > PROMPT_CHARS:
             break
         lines.append(l)
     known = known_readings()
-    out = _json(S.llm(PROPOSE.format(user=S.CFG["user"], known="\n".join(f"- {k}" for k in known) or "（无）",
-                                     lines="\n".join(lines)),
-                      "你只输出合法的 JSON，不输出别的。", kind="topics"))
+    out = _json(S.llm(PROPOSE.format(user=S.CFG["user"], known="\n".join(f"- {k}" for k in known) or "(none)",
+                                     lines="\n".join(lines), lang=S.out_lang()),
+                      "Output only valid JSON, nothing else.", kind="topics"))
     valid = {e["n"] for e in es}
     seen: set[int] = set()
     topics = []
@@ -133,29 +138,37 @@ def load(day: dt.date | None = None) -> dict:
 
 
 # ------------------------------------------------------------------ 2. apply ----
-REPORT = """{user}在读《{title}》，边读边把报告内容念出来，中间偶尔插入自己的看法和疑问（已标出）。下面是{user}说的原话（语音转写，有错字和断句问题）：
+REPORT = """{user} is reading “{title}”, reading the report out loud and now and then adding their own takes and
+questions (marked). Below is exactly what {user} said (speech-to-text, with typos and broken sentences):
 
 {lines}
 
-请把它整理成一份可以拿给同事看的读书报告。只输出下面的 Markdown，不要前言和结语：
+Turn it into a reading report a colleague could read. Output only the Markdown below, no preamble or closing:
 
-### 概要
-（3-5 条：这份报告讲什么、核心结论、最重要的数字）
-### 报告内容
-（按报告自己的章节组织，每个章节一个四级标题，比如「#### 3.1.3 Provably fair 与自托管」；章节号听不清就按主题起标题。每节 2-6 条要点，把念的内容压缩成清楚的要点，保留数字、公司名、小节号；只写{user}念到的内容，不要补充）
-### 待核实
-（标了【我的问题】的句子、转写听不清的名称或数字、念到一半断掉的地方；没有就写「暂无」。不要提句子编号）
+### Summary
+(3-5 bullets: what the report is about, its core conclusions, the most important numbers)
+### Report contents
+(organized by the report's own sections, one level-4 heading per section, e.g. "#### 3.1.3 Provably fair and
+self-custody"; if a section number is unclear, name it by topic. 2-6 bullets per section, compressing what
+was read into clear points; keep numbers, company names and section numbers; only what {user} read, add nothing)
+### To verify
+(sentences marked [MY QUESTION], names or numbers the transcript garbled, places cut off mid-way; if none,
+write "Nothing yet". Don't mention sentence numbers)
 
-标了【我的判断】的句子是{user}自己的看法，不是报告内容：不要写进「概要」和「报告内容」，也不要自己另写一节判断。没有任何标记很正常（说明全程在念原文），不要在输出里提到标记。
+Sentences marked [MY TAKE] are {user}'s own views, not the report: keep them out of "Summary" and "Report
+contents", and don't write a section of takes yourself. Having no marks at all is normal (they read the
+report the whole time); don't mention the marks in the output.
 
-用中文写，专有名词和关键术语保留英文原文（比如 provably fair、GGR、wagered volume）。修正明显的转写错误（比如 probably fair → provably fair），拿不准的放进「待核实」。"""
+Write in {lang}; keep proper nouns and key terms in their original form (e.g. provably fair, GGR, wagered
+volume). Fix obvious transcription errors (e.g. probably fair → provably fair); put anything uncertain under
+"To verify"."""
 
 
 def _section(f: Path, day: str, title: str, body: str) -> None:
-    """Replace (or add) this day's section of the 口述整理 note."""
+    """Replace (or add) this day's section of the "Spoken notes" note."""
     head = (f"---\ntype: reading-spoken\ntags: [stanley, reading]\nreport: \"[[{S.safe_name(title)}]]\"\n---\n"
-            f"# {title} · 口述整理\n\n> 我读这份报告时念出来的内容和当时的判断，由 Stanley 按天整理。"
-            f"一页纸和练习都会用到它。\n")
+            f"# {title} · Spoken notes\n\n> What I read out loud from this report and my takes at the time, "
+            f"organized by Stanley, one section per day. The one-pager and Practice use it.\n")
     text = f.read_text(encoding="utf-8") if f.exists() else head
     text = re.sub(rf"\n## {day}\n.*?(?=\n## \d{{4}}-|\Z)", "", text, flags=re.S).rstrip() + "\n"
     f.write_text(text + f"\n## {day}\n\n{body.strip()}\n", encoding="utf-8")
@@ -170,29 +183,29 @@ def _report(day: dt.date, topic: dict, by_n: dict) -> dict:
     for e, sents in zip(es, labelled):
         parts = []
         for sent, lab in sents:
-            if lab in ("判断", "问题"):
+            if lab in ("TAKE", "QUESTION"):
                 mine.append((e["time"], lab, sent))
-                sent = f"【我的{lab}】{sent}"
+                sent = f"[MY {lab}] {sent}"
             parts.append(sent)
         if parts:
             lines.append(f"[{e['time']}] " + " ".join(parts))
-    out = S.llm(REPORT.format(user=S.CFG["user"], title=title, lines="\n".join(lines)[:PROMPT_CHARS]),
-                "你是细致的整理助手，只按要求的格式输出。", kind="topics")
+    out = S.llm(REPORT.format(user=S.CFG["user"], title=title, lines="\n".join(lines)[:PROMPT_CHARS], lang=S.out_lang()),
+                "You are a careful note organizer. Output only the requested format.", kind="topics")
     body = out.strip()
     body = body[body.find("### "):] if "### " in body else body
-    body = re.sub(r"\n### 我的判断\n.*?(?=\n### |\Z)", "", body, flags=re.S)  # we write that one ourselves
-    js = [(t, sent) for t, lab, sent in mine if lab == "判断"]
-    mj = "\n### 我的判断\n" + ("\n".join(f"- 「{sent}」（{t}）" for t, sent in js) if js
-                                 else "- 暂无：这次基本都在念原文，没有单独说出自己的看法。") + "\n"
-    body = body.replace("\n### 待核实", mj + "\n### 待核实", 1) if "\n### 待核实" in body else body + "\n" + mj
+    body = re.sub(r"\n### My takes\n.*?(?=\n### |\Z)", "", body, flags=re.S)  # we write that one ourselves
+    js = [(t, sent) for t, lab, sent in mine if lab == "TAKE"]
+    mj = "\n### My takes\n" + ("\n".join(f"- \"{sent}\" ({t})" for t, sent in js) if js
+                                else "- None yet: this time it was mostly the report read out loud.") + "\n"
+    body = body.replace("\n### To verify", mj + "\n### To verify", 1) if "\n### To verify" in body else body + "\n" + mj
     note = S.reading_note(title)
     _section(R.spoken_file(title), day.isoformat(), title, body)
     added = 0
     for t, lab, sent in mine:
         when = dt.datetime.combine(day, dt.time.fromisoformat(t))
-        added += S.add_judgment(title, sent, when, "我的判断" if lab == "判断" else "我的问题") and lab == "判断"
+        added += S.add_judgment(title, sent, when, "My take" if lab == "TAKE" else "My question") and lab == "TAKE"
     return {"title": title, "kind": topic["kind"], "note": str(note), "spoken": str(R.spoken_file(title)),
-            "judgments": added, "questions": sum(lab == "问题" for _, lab, _ in mine), "lines": len(es)}
+            "judgments": added, "questions": sum(lab == "QUESTION" for _, lab, _ in mine), "lines": len(es)}
 
 
 def apply(day: dt.date | None, topics: list[dict]) -> dict:
@@ -225,8 +238,8 @@ def write_index(day: dt.date, topics: list[dict], by_n: dict) -> Path:
         ts = [by_n[i]["time"] for i in t["items"]]
         return ts[0] if len(set(ts)) == 1 else f"{min(ts)}–{max(ts)}"
     out = [f"---\ndate: {day.isoformat()}\ntype: stanley-day-index\ntags: [stanley, daily]\n---\n"
-           f"# {day.isoformat()} · 今天整理\n\n← [[{day.isoformat()}]]（完整记录）\n"]
-    for kind, head in (("reading", "## 今天读的"), ("activity", "## 今天做的事"), ("idea", "## 想法")):
+           f"# {day.isoformat()} · Day summary\n\n← [[{day.isoformat()}]] (full log)\n"]
+    for kind, head in (("reading", "## Read today"), ("activity", "## Did today"), ("idea", "## Ideas")):
         ts = [t for t in topics if t["kind"] == kind]
         if not ts:
             continue
@@ -237,12 +250,12 @@ def write_index(day: dt.date, topics: list[dict], by_n: dict) -> Path:
                 out.append(f"- **{span(t)}** {t['title']}{s}")
                 continue
             one = R.onepager_file(t["title"])
-            extra = f" · [[{one.stem}|一页纸]]" if one.exists() else ""
+            extra = f" · [[{one.stem}|One-pager]]" if one.exists() else ""
             out.append(f"- **{span(t)}** [[{S.safe_name(t['title'])}]] · "
-                       f"[[{R.spoken_file(t['title']).stem}|口述整理]]{extra}{s}")
+                       f"[[{R.spoken_file(t['title']).stem}|Spoken notes]]{extra}{s}")
     f = index_file(day)
     first = not f.exists()
     f.write_text("\n".join(out) + "\n", encoding="utf-8")
     if first:
-        S.append_entry(S.CFG["agent"], f"🗂 今天整理 → [[{f.stem}]]", None, dt.datetime.now(), source="text")
+        S.append_entry(S.CFG["agent"], f"🗂 Day summary → [[{f.stem}]]", None, dt.datetime.now(), source="text")
     return f

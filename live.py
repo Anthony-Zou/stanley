@@ -314,11 +314,11 @@ def _pitch_round(text, my, broadcast, cache_audio) -> None:
     try:
         role, line = pitch.turn(text, last_secs)
     except Exception as e:
-        broadcast({"type": "error", "text": f"练习出错：{e}", "state": "idle"})
+        broadcast({"type": "error", "text": f"Practice error: {e}", "state": "idle"})
         return
     if my != gen_id:
         return
-    S.append_entry(f"练习·{role['label']}", line, source="tts")
+    S.append_entry(f"Practice · {role['label']}", line, source="tts")
     if speak_as(role, line, my, broadcast, cache_audio):
         broadcast({"type": "live-done", "gen": my})
 

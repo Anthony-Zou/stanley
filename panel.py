@@ -6,7 +6,7 @@ Each persona lives in <vault>/Personas/<Name>/ :
 
 One Claude Haiku call per user turn writes the next round of the round-table as lines
 "[Name] what they say". Lines stream in; each is spoken with that persona's voice and avatar.
-Personas speak from their own position in society and build on each other. Saying a name ("让投资人说说") picks who speaks.
+Personas speak from their own position in society and build on each other. Saying a name ("let Capital answer") picks who speaks.
 All turns go to the Daily note, labelled by speaker.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ PERSONAS = S.VAULT / "Personas"
 # and where they think it is heading.
 DEFAULTS = {
     "Powerful": {
-        "label": "政界", "title": "Policy", "look": "vrm:Sakurada_Fumiriya.vrm", "voice_en": "Hugh", "voice_zh": "kokoro:zm_033|Han (Premium)",
+        "label": "Policy", "title": "Policy", "look": "vrm:Sakurada_Fumiriya.vrm", "voice_en": "Hugh", "voice_zh": "kokoro:zm_033|Han (Premium)",
         "active": True,
         "body": "Someone with power: a senior official who has drafted and implemented policy and sits close to "
                 "decision makers. Reads events through political priorities, regulation, fiscal pressure, social "
@@ -34,33 +34,33 @@ DEFAULTS = {
                 "hidden in wording, timing, personnel moves and who is invited to the table.",
     },
     "Wealthy": {
-        "label": "资本", "title": "Capital", "look": "vrm:HairSample_Male.vrm", "voice_en": "Spencer", "voice_zh": "kokoro:zm_010|Rocko (Chinese (China mainland))",
+        "label": "Capital", "title": "Capital", "look": "vrm:HairSample_Male.vrm", "voice_en": "Spencer", "voice_zh": "kokoro:zm_010|Rocko (Chinese (China mainland))",
         "active": True,
         "body": "Someone with money: a capital owner and investor who runs companies and a family office. Reads "
                 "events through capital flows, asset prices, market structure, deals and lobbying. Notices who "
                 "quietly benefits, where money moves before the news, and what big players are positioning for.",
     },
     "Scholar": {
-        "label": "学界", "title": "Academia", "look": "vrm:pixiv-sample.vrm", "voice_en": "Pippa", "voice_zh": "kokoro:zf_046|Tingting",
+        "label": "Academia", "title": "Academia", "look": "vrm:pixiv-sample.vrm", "voice_en": "Pippa", "voice_zh": "kokoro:zf_046|Tingting",
         "active": True,
         "body": "Someone with knowledge: a professor who studies economics, history and society. Reads events "
                 "through long-term patterns, historical parallels, research and data, and the structural forces "
                 "behind the headlines. Notices what the evidence really shows and which precedent this resembles.",
     },
     "OfficeWorker": {
-        "label": "打工人", "look": "vrm:Sendagaya_Shino.vrm", "voice_en": "Lottie", "voice_zh": "Flo (Chinese (China mainland))",
+        "label": "Worker", "title": "Worker", "look": "vrm:Sendagaya_Shino.vrm", "voice_en": "Lottie", "voice_zh": "Flo (Chinese (China mainland))",
         "active": False,
         "body": "An ordinary white-collar employee in a big city: salary, rent, mortgage, job security, overtime, "
                 "kids' schooling. Notices the mood of the middle class and what people don't say out loud.",
     },
     "GigWorker": {
-        "label": "外卖骑手", "look": "vrm:Seed-san.vrm", "voice_en": "Lottie", "voice_zh": "Shelley (Chinese (China mainland))",
+        "label": "Rider", "title": "Rider", "look": "vrm:Seed-san.vrm", "voice_en": "Lottie", "voice_zh": "Shelley (Chinese (China mainland))",
         "active": False,
         "body": "A delivery rider / gig worker from a small town. Reads events through daily income, platform "
                 "rules and costs of living. Notices the first effects on the ground, long before the statistics.",
     },
     "Student": {
-        "label": "大学生", "look": "vrm:Sendagaya_Shibu.vrm", "voice_en": "Zoey", "voice_zh": "Meijia",
+        "label": "Student", "title": "Student", "look": "vrm:Sendagaya_Shibu.vrm", "voice_en": "Zoey", "voice_zh": "Meijia",
         "active": False,
         "body": "A university student about to graduate, very online. Notices how young people really react and "
                 "where attention and trends are shifting.",
@@ -153,7 +153,7 @@ speaking from their own position in society:
 - how the event looks and feels from where they stand, and how it actually affects people like them;
 - the hidden information: signals, motives, incentives and second-order effects others would miss;
 - the hidden direction: where they think this is heading and what to watch next.
-They build on each other ("从我这边看…", "补充一下他说的…"), connect the dots, and may see things
+They build on each other ("from where I sit…", "to add to what she said…"), connect the dots, and may see things
 differently, but the tone is collaborative, concrete and grounded in real life, not abstract.
 
 Write the NEXT round as {turns} turns, each on its own line, starting with the speaker's English name in
@@ -166,10 +166,10 @@ Rules:
   topics unless {user} does. A greeting or small talk gets a short, warm reply in kind from each person.
 - For a greeting, a new topic or a broad question, every panelist speaks once, each from their own angle.
   For a follow-up aimed at one person, that person answers and at most one other adds to it.
-- If {user} addresses someone by name or role (e.g. 让骑手说说 / "what does the official think"),
+- If {user} addresses someone by name or role (e.g. "let the rider talk" / "what does the official think"),
   that person speaks first. Otherwise pick whoever has the most revealing angle on this point.
-- Use the SAME language as {user}'s last message: if they spoke Chinese, answer in Chinese (English
-  terms are fine); if English, English. No markdown, lists or emoji.
+- Use the SAME language as {user}'s last message (English by default; if they spoke Chinese, answer
+  in Chinese). No markdown, lists or emoji.
 - If someone was cut off ([interrupted]) and {user} asks them to continue, continue from where they stopped.
 - After the round, stop and let {user} talk."""
 
@@ -262,8 +262,8 @@ def distill_day(d, personas: list[dict]) -> int:
                          f"# {p['name']} · {p['label']} · memory\n\nWritten once a day from [[Daily]] conversations. "
                          "Edit or delete anything; persona.md stays the source of who they are.\n", encoding="utf-8")
         parts = [f"\n## {day} ([[{S.day_str(d)}]])"]
-        for key, title in (("views", "观点 / views"), ("predictions", "预测 / predictions (check later)"),
-                           ("feedback", f"{S.CFG['user']} 的反馈 / feedback")):
+        for key, title in (("views", "Views"), ("predictions", "Predictions (check later)"),
+                           ("feedback", f"Feedback from {S.CFG['user']}")):
             items = [S.redact(str(x)) for x in notes.get(key) or []]
             if items:
                 parts.append(f"**{title}**\n" + "\n".join(f"- {x}" for x in items))

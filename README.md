@@ -2,26 +2,24 @@
 
 **A 3D voice companion for thinking out loud while you read, and a face, voice and memory for Claude Code and Codex.**
 
-Pick an anime-style 3D character (any VRM), talk to it in Chinese, English or both, and
+Pick an anime-style 3D character (any VRM), talk to it in English, Chinese or both, and
 everything you say lands as plain markdown in your Obsidian vault. Read a report out loud and
 Stanley turns your spoken thoughts into a one-page summary that keeps *your* judgments apart
-from the source text. Ask a panel of characters (policy, capital, academia, street, media) what
+from the source text. Ask a panel of characters (policy, capital, academia, and any you add) what
 they see in it, then rehearse pitching it to a boss, client, interviewer or investor.
 
 Speech recognition, voices and memory run on your Mac. Answers come from the Claude Code or
 Codex you already use.
-
-![Panel of 3D characters discussing a question](docs/ui/panel.jpg)
 
 ## What makes it different
 
 | | Stanley |
 |---|---|
 | **3D characters you can swap** | Any `.vrm` (VRoid Studio, VRoid Hub, the bundled CC0 samples), with lip-sync |
-| **Talk, don't type** | Hold Space or go hands-free; whisper.cpp large-v3-turbo handles 中英混合 speech |
+| **Talk, don't type** | Hold Space or go hands-free; whisper.cpp large-v3-turbo handles English, Chinese, and both mixed |
 | **Local voice and memory** | whisper.cpp for listening, Ollama phonon / Kokoro / macOS voices for speaking, markdown notes searched with [qmd](https://github.com/tobi/qmd) |
 | **Plugs into your agent** | Claude Code (hooks) or Codex: your voice goes into the agent's prompt, its last line is spoken back |
-| **Built for reading** | Spoken notes → per-report notes → 一页纸 one-pager; your judgments are tagged, unverified claims are marked |
+| **Built for reading** | Spoken notes → per-report notes → a one-pager; your own takes are tagged, unverified claims are marked |
 | **A panel, not a chatbot** | Several characters with their own knowledge folders build on each other's points |
 | **Practice mode** | Pitch what you read, get grilled, get a coaching card with pace and filler-word stats |
 
@@ -51,13 +49,11 @@ The page opens at http://localhost:7788. Hold **Space** to talk.
 |---|---|
 | **Claude Code** | Your speech is typed into the agent; it answers in the terminal and speaks a one-line summary |
 | **Stanley** | Live, hands-free chat with the character; interrupt any time |
-| **智库 Panel** | Several characters discuss your question from different angles |
-| **笔记 Notes** | Only listens and writes down. 整理今天 splits the day into topics; 读完了 writes the one-pager |
-| **练习 Practice** | Pitch, take follow-up questions, get a coaching note |
+| **Panel** | Several characters discuss your question from different angles |
+| **Notes** | Only listens and writes down. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
+| **Practice** | Pitch, take follow-up questions, get a coaching note |
 
-![Swap characters, colours and backgrounds](docs/ui/avatars.jpg)
-
-Full feature guide and configuration: [docs/GUIDE.md](docs/GUIDE.md) · 中文说明: [README.zh-CN.md](README.zh-CN.md)
+Full feature guide and configuration: [docs/GUIDE.md](docs/GUIDE.md)
 
 ## Privacy
 

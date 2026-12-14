@@ -203,9 +203,9 @@ def handle_utterance(raw: bytes, ctype: str, live: bool = False, note: bool = Fa
 def import_reading(title: str, source: str) -> None:
     try:
         n = reading_mod.import_text(title, source)
-        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(), "text": f"（原文已导入，{n} 字）"})
+        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(), "text": f"(Source text imported, {n} characters)"})
     except Exception as e:
-        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(), "error": f"原文没导入：{e}"})
+        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(), "error": f"Could not import the source text: {e}"})
 
 
 def spoken_note(text: str, when) -> None:
@@ -216,7 +216,7 @@ def spoken_note(text: str, when) -> None:
     def run():
         n = reading_mod.log_spoken(text, when, title)
         broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(),
-                   **({"text": f"（记下 {n} 条你自己的看法）"} if n else {})})
+                   **({"text": f"(Saved {n} of your own takes)"} if n else {})})
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -389,8 +389,8 @@ class H(BaseHTTPRequestHandler):
                 old = S.reading()
                 f = S.set_reading(data.get("title", ""), data.get("source", ""), data.get("keywords", ""))
                 r = S.reading()
-                if data.get("fresh") and r.get("title"):  # 新报告: mark where it starts, for 整理今天
-                    S.append_entry(S.CFG["agent"], f"📖 开始读《{r['title']}》", None, source="text")
+                if data.get("fresh") and r.get("title"):  # "New report": mark where it starts, for "Sort my day"
+                    S.append_entry(S.CFG["agent"], f"📖 Started reading “{r['title']}”", None, source="text")
                 if r.get("title") and r.get("source") and (r != old or not reading_mod.status().get("chars")):
                     threading.Thread(target=import_reading, args=(r["title"], r["source"]), daemon=True).start()
                 return self._json({"reading": r, "status": reading_mod.status(), "note": str(f) if f else None})
@@ -402,7 +402,7 @@ class H(BaseHTTPRequestHandler):
                 S.set_reading(title, str(src), r.get("keywords", ""))
                 threading.Thread(target=import_reading, args=(title, str(src)), daemon=True).start()
                 return self._json({"reading": S.reading(), "status": reading_mod.status()})
-            if path == "/api/reading/discuss":  # 智库补充: the panel builds on your latest judgments
+            if path == "/api/reading/discuss":  # "Ask the panel": the panel builds on your latest judgments
                 text = reading_mod.discuss_prompt()
                 live_mod.panel_on = True
                 def run():
@@ -411,7 +411,7 @@ class H(BaseHTTPRequestHandler):
                     broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status()})
                 threading.Thread(target=run, daemon=True).start()
                 return self._json({"ok": True})
-            if path == "/api/topics/propose":  # 整理今天: split the day into topics (nothing written yet)
+            if path == "/api/topics/propose":  # "Sort my day": split the day into topics (nothing written yet)
                 import topics
                 return self._json(topics_view(topics.propose(topic_day(self.path))))
             if path == "/api/topics/apply":  # write the topic notes + the day's index
@@ -422,23 +422,23 @@ class H(BaseHTTPRequestHandler):
                     try:
                         broadcast({"type": "topics", **topics_view(topics.apply(day, data.get("topics", []))), "state": "idle"})
                     except Exception as e:
-                        broadcast({"type": "error", "text": f"整理没完成：{e}", "state": "idle"})
-                broadcast({"type": "status", "state": "thinking", "text": "（正在按话题整理…）"})
+                        broadcast({"type": "error", "text": f"Sorting did not finish: {e}", "state": "idle"})
+                broadcast({"type": "status", "state": "thinking", "text": "(Sorting by topic…)"})
                 threading.Thread(target=run, daemon=True).start()
                 return self._json({"ok": True})
-            if path == "/api/pitch/start":  # 练习: a role opens, you pitch
+            if path == "/api/pitch/start":  # Practice: a role opens, you pitch
                 import pitch
                 data = json.loads(self._body() or b"{}")
                 live_mod.panel_on = False
                 role, line = pitch.start(str(data.get("scenario", "boss")))
                 my = live_mod._bump()
                 def run():
-                    S.append_entry(f"练习·{role['label']}", line, source="tts")
+                    S.append_entry(f"Practice · {role['label']}", line, source="tts")
                     if live_mod.speak_as(role, line, my, broadcast, cache_audio):
                         broadcast({"type": "live-done", "gen": my})
                 threading.Thread(target=run, daemon=True).start()
                 return self._json(pitch.public())
-            if path == "/api/pitch/end":  # 结束并点评
+            if path == "/api/pitch/end":  # "End and review"
                 import pitch
                 data = json.loads(self._body() or b"{}")
                 live_mod._bump()
@@ -448,22 +448,22 @@ class H(BaseHTTPRequestHandler):
                 def run():
                     try:
                         f, text, stats = pitch.finish()
-                        broadcast({"type": "onepager", "kind": "coach", "title": "练习反馈", "path": f,
+                        broadcast({"type": "onepager", "kind": "coach", "title": "Practice feedback", "path": f,
                                    "obsidian": obsidian_url(Path(f)), "text": text, "state": "idle"})
                     except Exception as e:
-                        broadcast({"type": "error", "text": f"点评没生成：{e}", "state": "idle"})
-                broadcast({"type": "status", "state": "thinking", "text": "（正在写点评…）"})
+                        broadcast({"type": "error", "text": f"Could not write the review: {e}", "state": "idle"})
+                broadcast({"type": "status", "state": "thinking", "text": "(Writing the review…)"})
                 threading.Thread(target=run, daemon=True).start()
                 return self._json({"ok": True})
-            if path == "/api/reading/finish":  # 读完了: write the one-pager
+            if path == "/api/reading/finish":  # "Done reading": write the one-pager
                 def run():
                     try:
                         f, text = reading_mod.finish()
                         broadcast({"type": "onepager", "title": S.reading().get("title"), "path": str(f),
                                    "obsidian": obsidian_url(f), "text": text, "state": "idle"})
                     except Exception as e:
-                        broadcast({"type": "error", "text": f"一页纸没生成：{e}", "state": "idle"})
-                broadcast({"type": "status", "state": "thinking", "text": "（正在写一页纸…）"})
+                        broadcast({"type": "error", "text": f"Could not write the one-pager: {e}", "state": "idle"})
+                broadcast({"type": "status", "state": "thinking", "text": "(Writing the one-pager…)"})
                 threading.Thread(target=run, daemon=True).start()
                 return self._json({"ok": True})
             if path == "/api/live/interrupt":
