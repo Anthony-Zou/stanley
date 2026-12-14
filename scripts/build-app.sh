@@ -3,6 +3,10 @@
 #   scripts/build-app.sh            dist/Stanley.app
 #   scripts/build-app.sh --dmg      also dist/Stanley-<version>.dmg (needs macOS hdiutil)
 #   scripts/build-app.sh --install  build and copy the app to ~/Applications
+# Signing (optional): STANLEY_SIGN_ID="Developer ID Application: NAME (TEAMID)", else the first
+# Developer ID Application identity in the keychain is used; with none, the build stays unsigned.
+# Notarization (--dmg): STANLEY_NOTARY_PROFILE (default stanley-notary), stored once with
+#   xcrun notarytool store-credentials stanley-notary --apple-id <id> --team-id <team>
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(cat "$DIR/VERSION")"
@@ -36,6 +40,21 @@ else
 fi
 echo "built $APP"
 
+SIGN_ID="${STANLEY_SIGN_ID:-}"
+if [ -z "$SIGN_ID" ] && command -v security >/dev/null; then
+  SIGN_ID="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n1)"
+fi
+PROFILE="${STANLEY_NOTARY_PROFILE:-stanley-notary}"
+NOTARY=(--keychain-profile "$PROFILE")   # STANLEY_NOTARY_KEYCHAIN: look in a non-default keychain (CI)
+[ -n "${STANLEY_NOTARY_KEYCHAIN:-}" ] && NOTARY+=(--keychain "$STANLEY_NOTARY_KEYCHAIN")
+if [ -n "$SIGN_ID" ]; then
+  codesign --force --deep --options runtime --timestamp --sign "$SIGN_ID" "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
+  echo "signed $APP with $SIGN_ID"
+else
+  echo "note: no Developer ID Application identity found; the app is unsigned (users must right-click > Open)."
+fi
+
 if [ "${1:-}" = "--install" ]; then
   mkdir -p "$HOME/Applications"; rm -rf "$HOME/Applications/Stanley.app"
   cp -R "$APP" "$HOME/Applications/" && echo "installed ~/Applications/Stanley.app"
@@ -47,4 +66,16 @@ if [ "${1:-}" = "--dmg" ]; then
   DMG="$OUT/Stanley-$VERSION.dmg"; rm -f "$DMG"
   hdiutil create -volname "Stanley $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
   rm -rf "$STAGE"; echo "built $DMG"
+  if [ -n "$SIGN_ID" ]; then
+    codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
+    if xcrun notarytool history "${NOTARY[@]}" >/dev/null 2>&1; then
+      xcrun notarytool submit "$DMG" "${NOTARY[@]}" --wait
+      xcrun stapler staple "$DMG"
+      spctl -a -t open --context context:primary-signature -vv "$DMG"
+      echo "notarized and stapled $DMG"
+    else
+      echo "note: notary profile '$PROFILE' not found; skipped notarization. Store it once with:"
+      echo "  xcrun notarytool store-credentials $PROFILE --apple-id <Apple ID> --team-id <Team ID>"
+    fi
+  fi
 fi
