@@ -52,7 +52,20 @@ say "7/7 Memory (Obsidian vault + qmd search) and shortcuts"
 VAULT="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
 STANLEY_VAULT_DIR="$VAULT" "$DIR/.venv/bin/python" -c "import stanley, panel; stanley.ensure_scaffold(); panel.ensure_defaults()" \
   && ok "vault: $VAULT (Daily, Reading, Personas, People, Welcome note)"
-qmd collection list 2>/dev/null | grep 'vault' >/dev/null || qmd collection add "$VAULT" --name vault >/dev/null 2>&1 || true
+# register the vault with qmd unless a collection already points at this folder
+VAULT_REAL="$(cd "$VAULT" 2>/dev/null && pwd -P || echo "$VAULT")"
+QMD_HAS=""; QMD_NAMES=" "
+for c in $(qmd collection list 2>/dev/null | sed -n 's|^\([^ ]*\) (qmd://.*|\1|p'); do
+  QMD_NAMES="$QMD_NAMES$c "
+  p="$(qmd collection show "$c" 2>/dev/null | sed -n 's/^ *Path: *//p')"
+  [ -n "$p" ] || continue
+  p_real="$(cd "$p" 2>/dev/null && pwd -P || echo "$p")"
+  if [ "$p" = "$VAULT" ] || [ "$p_real" = "$VAULT_REAL" ]; then QMD_HAS="$c"; fi
+done
+if [ -z "$QMD_HAS" ]; then
+  case "$QMD_NAMES" in *" vault "*) QMD_NAME=stanley-vault ;; *) QMD_NAME=vault ;; esac
+  qmd collection add "$VAULT" --name "$QMD_NAME" >/dev/null 2>&1 || true
+fi
 qmd update >/dev/null 2>&1 || true
 ok "qmd search over the vault"
 if [ -d /Applications/Obsidian.app ] || [ -d "$HOME/Applications/Obsidian.app" ]; then ok "Obsidian"

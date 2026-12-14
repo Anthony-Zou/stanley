@@ -90,7 +90,7 @@ def note_path(d: dt.date) -> Path:
 
 
 def ensure_scaffold() -> None:
-    for p in (DAILY, PEOPLE):
+    for p in (DAILY, PEOPLE, VAULT / "Reading"):
         p.mkdir(parents=True, exist_ok=True)
     people = {
         CFG["user"]: "The human. Talks to [[Stanley]] by voice.",
