@@ -38,7 +38,7 @@ if ! ollama list >/dev/null 2>&1; then
   brew services start ollama >/dev/null 2>&1 || (ollama serve >/dev/null 2>&1 &)
   for _ in $(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done
 fi
-if ollama list 2>/dev/null | grep -q '^phonon'; then ok phonon; else ollama pull phonon; fi
+if ollama list 2>/dev/null | grep '^phonon' >/dev/null; then ok phonon; else ollama pull phonon; fi
 if ls "$DIR"/avatar/models/*.vrm >/dev/null 2>&1; then ok "characters"; else "$DIR/scripts/get-models.sh" >/dev/null && ok "7 sample characters"; fi
 [ "$ALL" = 1 ] && "$DIR/scripts/get-kokoro.sh"
 
@@ -51,7 +51,7 @@ fi
 say "7/7 Notes folder and shortcuts"
 VAULT="${STANLEY_VAULT_DIR:-$HOME/Documents/Stanley Vault}"
 mkdir -p "$VAULT/Daily" && ok "notes: $VAULT"
-qmd collection list 2>/dev/null | grep -q 'vault' || qmd collection add "$VAULT" --name vault >/dev/null 2>&1 || true
+qmd collection list 2>/dev/null | grep 'vault' >/dev/null || qmd collection add "$VAULT" --name vault >/dev/null 2>&1 || true
 if [ -d /Applications/Stanley.app ] || [ -d "$HOME/Applications/Stanley.app" ]; then ok "Stanley.app"
 else "$DIR/scripts/build-app.sh" --install >/dev/null && ok "Stanley.app in ~/Applications (also in Launchpad)"; fi
 touch "$DIR/.installed"
