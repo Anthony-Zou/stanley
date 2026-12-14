@@ -11,6 +11,8 @@ they see in it, then rehearse pitching it to a boss, client, interviewer or inve
 Speech recognition, voices and memory run on your Mac. Answers come from the Claude Code or
 Codex you already use.
 
+![A panel of 3D characters discussing a question](docs/ui/panel.jpg)
+
 ## What makes it different
 
 | | Stanley |
@@ -52,6 +54,12 @@ The page opens at http://localhost:7788. Hold **Space** to talk.
 | **Panel** | Several characters discuss your question from different angles |
 | **Notes** | Only listens and writes down. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
 | **Practice** | Pitch, take follow-up questions, get a coaching note |
+
+| Swap characters, colours and backgrounds | Read out loud, get a one-pager |
+|---|---|
+| ![Settings: pick a character](docs/ui/characters.jpg) | ![One-pager written from spoken notes](docs/ui/one-pager.jpg) |
+| **Every turn is logged** | **Mobile-friendly layout** |
+| ![Conversation log](docs/ui/conversation.jpg) | <img src="docs/ui/mobile.jpg" alt="Mobile layout" width="260"> |
 
 Full feature guide and configuration: [docs/GUIDE.md](docs/GUIDE.md)
 
