@@ -152,7 +152,17 @@ Practice/                speaking feedback notes + kept recordings (practice mod
 Corrections.md           things you corrected the agent on
 People/<you>.md, People/Stanley.md
 Stanley Index.md         hub (Dataview table if you have the plugin)
+Reading/, Personas/, Pitch/   readings, panel personas, practice cards
 ```
+
+The full layout, note types and line grammar are an open spec: [docs/spec](spec/README.md).
+
+## Plugins (hooks)
+
+Put an executable in `~/.config/stanley/hooks/` named after an event (`onepager.written`,
+`take.added`, `panel.logged`, …, or `<event>.<anything>`) and Stanley runs it with the event as JSON on
+stdin whenever it writes that note. See [docs/spec/v0.1/plugins.md](spec/v0.1/plugins.md) and the
+example `docs/spec/v0.1/examples/hooks/onepager.written.copy-to-folder`.
 
 ## Config (env vars)
 
@@ -167,6 +177,7 @@ Stanley Index.md         hub (Dataview table if you have the plugin)
 | `STANLEY_LLM_MODEL` | `claude-haiku-5-5` (via `claude -p`) |
 | `STANLEY_ZH_VOICE` | `Han (Premium)` (macOS `say` voice for Chinese lines when Kokoro is not installed) |
 | `STANLEY_KEEP_AUDIO` | `1` |
+| `STANLEY_HOOKS_DIR` | `~/.config/stanley/hooks` (plugin hooks; kept outside the vault on purpose) |
 | `STANLEY_PORT` | `7788` (hooks in `agent/claude-settings.json` assume 7788) |
 
 ## Roadmap

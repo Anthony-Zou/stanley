@@ -172,6 +172,7 @@ def _section(f: Path, day: str, title: str, body: str) -> None:
     text = f.read_text(encoding="utf-8") if f.exists() else head
     text = re.sub(rf"\n## {day}\n.*?(?=\n## \d{{4}}-|\Z)", "", text, flags=re.S).rstrip() + "\n"
     f.write_text(text + f"\n## {day}\n\n{body.strip()}\n", encoding="utf-8")
+    S.emit("spoken-notes.written", note=str(f), title=title, day=day)
 
 
 def _report(day: dt.date, topic: dict, by_n: dict) -> dict:
@@ -258,4 +259,5 @@ def write_index(day: dt.date, topics: list[dict], by_n: dict) -> Path:
     f.write_text("\n".join(out) + "\n", encoding="utf-8")
     if first:
         S.append_entry(S.CFG["agent"], f"🗂 Day summary → [[{f.stem}]]", None, dt.datetime.now(), source="text")
+    S.emit("day-summary.written", note=str(f), day=day.isoformat())
     return f

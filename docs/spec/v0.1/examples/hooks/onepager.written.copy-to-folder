@@ -1,0 +1,11 @@
+#!/bin/sh
+# Example Stanley plugin: copy every finished one-pager to another folder (a shared drive, a team wiki
+# checkout, a "to send" folder). Install:
+#   mkdir -p ~/.config/stanley/hooks
+#   cp onepager.written.copy-to-folder ~/.config/stanley/hooks/ && chmod +x ~/.config/stanley/hooks/*
+#   export STANLEY_ONEPAGER_OUT=~/Desktop/One-pagers     # where the copies go
+# Stanley writes the event as JSON on stdin (docs/spec/v0.1/plugins.md).
+OUT="${STANLEY_ONEPAGER_OUT:-$HOME/Desktop/One-pagers}"
+mkdir -p "$OUT"
+NOTE="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["note"])')"
+[ -f "$NOTE" ] && cp "$NOTE" "$OUT/"

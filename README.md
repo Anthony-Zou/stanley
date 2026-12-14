@@ -168,6 +168,13 @@ to allow it once under **System Settings → Privacy & Security → Open Anyway*
 
 Full feature guide and configuration: **[docs/GUIDE.md](docs/GUIDE.md)**
 
+## An open format for learning by reading aloud
+
+Read a report aloud → think it through with a panel → write a one-pager → practise presenting it.
+Every step is plain Markdown in your vault, defined by an open spec so other tools can build on it:
+note types and line grammar, persona packs, and plugin hooks. See
+[docs/spec](docs/spec/README.md), and check any vault with `python3 tools/check_vault.py <vault>`.
+
 ## ✦ Private by design
 
 - 🎙 Audio is transcribed on your machine. Recordings are deleted after 7 days (kept only in practice mode).

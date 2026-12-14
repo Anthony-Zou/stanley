@@ -209,6 +209,7 @@ def finish() -> tuple[str, str, dict]:
             with open(note, "a", encoding="utf-8") as fh:
                 fh.write(f"\n**Practice** {now.strftime('%Y-%m-%d %H:%M')} · {role['label']} → [[{f.stem}]]\n")
     S.append_entry(S.CFG["user"], f"🎤 Practice ({role['label']}) → [[{f.stem}]]", None, now, source="text")
+    S.emit("practice.card", note=str(f), title=s["title"], scenario=s["scenario"], stats=stats)
     card = f"# Practice feedback · {role['label']}\n\n> " + " · ".join(timing) + "\n\n" + body
     return str(f), card, stats
 

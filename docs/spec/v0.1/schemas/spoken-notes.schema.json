@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Anthony-Zou/stanley/blob/main/docs/spec/v0.1/schemas/spoken-notes.schema.json",
+  "title": "Spoken notes frontmatter",
+  "description": "Reading/<Title> · Spoken notes.md: what was read out loud, organized per day into Summary / Report contents / My takes / To verify.",
+  "type": "object",
+  "properties": {
+    "type": {
+      "const": "reading-spoken"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "stanley"
+          }
+        },
+        {
+          "contains": {
+            "const": "reading"
+          }
+        }
+      ]
+    },
+    "report": {
+      "type": "string",
+      "pattern": "^\\[\\[[^\\]]+\\]\\]$"
+    }
+  },
+  "required": [
+    "type",
+    "tags",
+    "report"
+  ],
+  "additionalProperties": true
+}
