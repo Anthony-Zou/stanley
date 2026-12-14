@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stanley</title>
+<style>
+  /* ---------- tokens ---------- */
+  :root {
+    --bg1:#161b26; --bg2:#06080c;
+    --text:#eef0f4; --text-2:#a3abb8; --text-3:#6f7786;
+    --surface:rgba(20,24,33,.66); --surface-2:rgba(255,255,255,.06); --surface-3:rgba(255,255,255,.1);
+    --border:rgba(255,255,255,.09); --border-2:rgba(255,255,255,.16);
+    --accent:#5aa9ff; --on-accent:#06111f;
+    --listen:#3ddc84; --think:#f5b942; --err:#ff7b7b;
+    --shadow:0 18px 50px rgba(0,0,0,.38);
+    --r-sm:10px; --r:14px; --r-lg:20px;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+    color-scheme:dark;
+  }
+  body[data-bg="light"] { --bg1:#f8f5f0; --bg2:#e6e0d6; --text:#1b1f27; --text-2:#545c6a; --text-3:#8a909b;
+    --surface:rgba(255,255,255,.72); --surface-2:rgba(0,0,0,.045); --surface-3:rgba(0,0,0,.08);
+    --border:rgba(0,0,0,.08); --border-2:rgba(0,0,0,.16); --shadow:0 18px 50px rgba(60,40,20,.16); color-scheme:light; }
+  body[data-bg="dusk"] { --bg1:#3a2346; --bg2:#0f1020; }
+  body[data-bg="mint"] { --bg1:#163a36; --bg2:#06110f; }
+
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; color:var(--text);
+    font:14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased; }
+  body { background:radial-gradient(120% 90% at 50% 28%, var(--bg1), var(--bg2)); transition:background .4s; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  svg { width:18px; height:18px; flex:none; }
+  .glass { background:var(--surface); box-shadow:0 0 0 1px var(--border) inset; backdrop-filter:blur(18px) saturate(1.3); -webkit-backdrop-filter:blur(18px) saturate(1.3); }
+
+  #stage { position:fixed; inset:0; }
+  /* soft fade under the dock so bodies don't fight with text */
+  #scrim { position:fixed; left:0; right:0; bottom:0; height:46vh; pointer-events:none;
+    background:linear-gradient(to top, var(--bg2) 8%, transparent); opacity:.9; transition:height .3s; }
+  body[data-mode="panel"] #scrim { height:62vh; opacity:1;
+    background:linear-gradient(to top, var(--bg2) 0%, color-mix(in srgb, var(--bg2) 88%, transparent) 30%, transparent); }
+
+  /* ---------- top bar ---------- */
+  #top { position:fixed; z-index:4; top:0; left:0; right:0; padding:calc(14px + var(--safe-t)) 18px 0;
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; pointer-events:none; }
+  #top > * { pointer-events:auto; }
+  .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand .name { font-weight:650; font-size:15px; letter-spacing:.01em; }
+  .status { display:inline-flex; align-items:center; gap:7px; height:28px; padding:0 11px 0 9px; border-radius:99px; font-size:12px; color:var(--text-2); white-space:nowrap; }
+  .status i { width:8px; height:8px; border-radius:50%; background:var(--text-3); transition:background .2s, box-shadow .2s; }
+  body[data-state="listening"] .status i { background:var(--listen); box-shadow:0 0 0 4px rgba(61,220,132,.18); }
+  body[data-state="thinking"] .status i { background:var(--think); animation:pulse 1s infinite; }
+  body[data-state="speaking"] .status i { background:var(--accent); }
+  body[data-state="offline"] .status i { background:var(--err); }
+  @keyframes pulse { 50% { opacity:.35; } }
+  #practiceTag { display:none; height:24px; align-items:center; padding:0 9px; border-radius:99px; font-size:11px; font-weight:600;
+    background:rgba(245,185,66,.16); color:var(--think); }
+  body.practice #practiceTag { display:inline-flex; }
+
+  #modes { display:flex; padding:4px; gap:2px; border-radius:99px; }
+  #modes button { border:0; background:none; height:34px; padding:0 15px; border-radius:99px; color:var(--text-2);
+    font-size:13px; font-weight:550; white-space:nowrap; display:inline-flex; align-items:center; gap:7px; transition:background .15s, color .15s; }
+  #modes button:hover { color:var(--text); background:var(--surface-2); }
+  #modes button[aria-selected="true"] { background:var(--text); color:var(--bg2); }
+  body[data-bg="light"] #modes button[aria-selected="true"] { background:#1b1f27; color:#fff; }
+  #modes button svg { width:15px; height:15px; }
+
+  .actions { display:flex; justify-content:flex-end; gap:8px; }
+  .icon { width:38px; height:38px; border-radius:50%; border:0; display:grid; place-items:center; color:var(--text-2); transition:color .15s, background .15s; }
+  .icon:hover { color:var(--text); }
+  .icon[aria-expanded="true"] { color:var(--text); box-shadow:0 0 0 1px var(--border-2) inset; }
+
+  /* ---------- context (notes: what you're reading) ---------- */
+  #context { position:fixed; z-index:3; top:calc(68px + var(--safe-t)); left:50%; transform:translateX(-50%);
+    display:none; align-items:center; gap:10px; max-width:min(760px, calc(100vw - 32px)); padding:8px 8px 8px 14px; border-radius:99px; font-size:13px; }
+  body[data-mode="notes"] #context { display:flex; }
+  #context .t { color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #context .meta { color:var(--text-3); font-size:12px; white-space:nowrap; }
+  #context .meta.bad { color:var(--err); }
+  .btn-sm.primary { background:var(--accent); color:var(--on-accent); }
+  .btn-sm[disabled] { opacity:.45; cursor:default; }
+  body.dropping::after { content:"松手导入这份报告"; position:fixed; inset:12px; z-index:9; display:grid; place-items:center; border-radius:20px;
+    border:2px dashed var(--accent); background:color-mix(in srgb, var(--bg2) 70%, transparent); font-size:18px; font-weight:600; }
+  #onepager .doc { font-size:14px; line-height:1.65; }
+  #onepager .doc h1 { font-size:17px; margin:0 0 6px; }
+  #onepager .doc h2 { font-size:14px; margin:18px 0 6px; color:var(--accent); }
+  #onepager .doc blockquote { margin:0 0 6px; color:var(--text-3); font-size:12px; }
+  #onepager .doc ul { margin:0; padding-left:18px; }
+  #onepager .doc li { margin:4px 0; }
+  #onepager .doc li.sub { margin-left:16px; list-style:circle; }
+  #onepager .doc h3 { font-size:12px; margin:14px 0 2px; color:var(--text-3); font-weight:600; }
+  #onepager .doc h4 { font-size:13.5px; margin:14px 0 4px; }
+  #onepager .doc .unv { color:var(--think); }
+  .sheet footer { display:flex; gap:8px; padding:12px 18px calc(14px + var(--safe-b)); border-top:1px solid var(--border); }
+  .sheet footer a { text-decoration:none; display:inline-grid; place-items:center; color:inherit; }
+  #context .t b { color:var(--text); font-weight:600; }
+  .btn-sm { border:0; height:28px; padding:0 12px; border-radius:99px; background:var(--surface-3); font-size:12px; font-weight:550; white-space:nowrap; }
+  .btn-sm:hover { background:var(--border-2); }
+
+  /* ---------- panel name plates (follow each avatar) ---------- */
+  #plates { position:fixed; inset:0; pointer-events:none; z-index:1; }
+  .plate { position:absolute; transform:translate(-50%,-100%); display:flex; flex-direction:column; align-items:center; gap:1px;
+    padding:5px 12px 6px; border-radius:12px; white-space:nowrap; transition:box-shadow .2s, background .2s, opacity .2s; opacity:.85; }
+  .plate b { font-size:13px; font-weight:650; }
+  .plate small { font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); }
+  .plate.on { opacity:1; box-shadow:0 0 0 1.5px var(--accent) inset, 0 6px 24px rgba(0,0,0,.3); }
+  .plate.on small { color:var(--accent); }
+
+  /* ---------- captions ---------- */
+  #captions { position:fixed; z-index:2; left:50%; transform:translateX(-50%); bottom:calc(132px + var(--safe-b));
+    width:min(760px, calc(100vw - 32px)); display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; pointer-events:none; }
+  #you { color:var(--text-2); font-size:14px; max-width:100%; }
+  #you:not(:empty)::before { content:"你　"; color:var(--text-3); font-size:12px; }
+  #him { font-size:20px; font-weight:500; line-height:1.45; text-wrap:balance; text-shadow:0 1px 12px rgba(0,0,0,.35); }
+  body[data-bg="light"] #him { text-shadow:none; }
+  #him .who { display:block; width:max-content; margin:0 auto 4px; font-size:11px; font-weight:650; letter-spacing:.1em; color:var(--accent); }
+  #you:empty, #him:empty { display:none; }
+  #err { color:var(--err); font-size:13px; }
+  #info { color:var(--text-3); font-size:13px; }
+  #info:empty { display:none; }
+  #pitchCard { position:fixed; z-index:3; top:calc(68px + var(--safe-t)); left:50%; transform:translateX(-50%); display:none;
+    align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; max-width:calc(100vw - 32px); padding:8px 8px 8px 14px; border-radius:99px; font-size:13px; }
+  body[data-mode="pitch"] #pitchCard { display:flex; }
+  #pitchCard .lbl { color:var(--text-3); white-space:nowrap; }
+  #pitchSrc { max-width:180px; overflow:hidden; text-overflow:ellipsis; }
+  /* ---------- 今天整理 (topics of the day) ---------- */
+  #tpHint { font-size:12px; color:var(--text-3); margin:4px 0 6px; line-height:1.5; }
+  #tpHint.bad { color:var(--err); }
+  .tp { padding:12px 0; border-bottom:1px solid var(--border); }
+  .tp:last-child { border-bottom:0; }
+  .tp .top { display:flex; gap:6px; }
+  .tp select.field { width:86px; flex:none; padding:0 6px; }
+  .tp input.field { flex:1; min-width:0; }
+  .tp.off { opacity:.45; }
+  .tp .sum { color:var(--text-3); font-size:12px; margin:6px 0 0; line-height:1.5; }
+  .tp details { font-size:12px; color:var(--text-2); margin-top:4px; }
+  .tp details summary { cursor:pointer; color:var(--text-3); }
+  .tp details ol { margin:4px 0 0; padding-left:18px; }
+  .tp details li { margin:3px 0; }
+  .tp .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  #tpOpen[hidden] { display:none; }
+  .tp .acts a { text-decoration:none; color:inherit; display:inline-grid; place-items:center; }
+  #pitchTimer { font-variant-numeric:tabular-nums; font-weight:650; min-width:3.6em; text-align:center; color:var(--text-2); }
+  #pitchTimer.over { color:var(--think); }
+  #pitchTimer:empty { display:none; }
+  #err:empty { display:none; }
+
+  /* ---------- dock ---------- */
+  #dock { position:fixed; z-index:3; left:0; right:0; bottom:0; padding:0 16px calc(16px + var(--safe-b));
+    display:flex; flex-direction:column; align-items:center; gap:10px; pointer-events:none; }
+  .dock-inner { pointer-events:auto; display:flex; align-items:center; gap:10px; width:min(620px, 100%); padding:8px; border-radius:99px; }
+  #mic { --lvl:0; position:relative; flex:none; width:52px; height:52px; border-radius:50%; border:0; display:grid; place-items:center;
+    background:var(--accent); color:var(--on-accent); transition:transform .12s, background .2s; }
+  #mic svg { width:22px; height:22px; }
+  #mic::after { content:""; position:absolute; inset:-5px; border-radius:50%; box-shadow:0 0 0 2px var(--accent);
+    opacity:0; transform:scale(calc(1 + var(--lvl) * .35)); transition:opacity .2s; }
+  #mic:active { transform:scale(.95); }
+  #mic.rec { background:var(--listen); color:#04210f; }
+  #mic.rec::after, #mic.hot::after { opacity:.55; }
+  #mic.rec::after { box-shadow:0 0 0 2px var(--listen); }
+  #hf { flex:none; display:none; align-items:center; gap:8px; height:40px; padding:0 14px 0 10px; border:0; border-radius:99px;
+    background:var(--surface-2); color:var(--text-2); font-size:13px; font-weight:550; }
+  #hf .sw { position:relative; width:28px; height:17px; border-radius:99px; background:var(--surface-3); transition:background .2s; }
+  #hf .sw::after { content:""; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:var(--text-2); transition:.2s; }
+  #hf[aria-pressed="true"] { color:var(--text); }
+  #hf[aria-pressed="true"] .sw { background:var(--listen); }
+  #hf[aria-pressed="true"] .sw::after { left:13px; background:#fff; }
+  body[data-mode="stanley"] #hf, body[data-mode="panel"] #hf, body[data-mode="pitch"] #hf { display:inline-flex; }
+  #controls { flex:1; min-width:0; display:flex; align-items:center; gap:4px; margin:0; }
+  #txt { flex:1; min-width:0; height:40px; border:0; background:none; outline:none; padding:0 8px 0 6px; font-size:14px; }
+  #txt::placeholder { color:var(--text-3); }
+  #send { width:36px; height:36px; }
+  #hint { font-size:12px; color:var(--text-3); text-align:center; pointer-events:none; }
+  #hint kbd { font:inherit; font-size:11px; padding:1px 6px; border-radius:5px; background:var(--surface-3); color:var(--text-2); }
+
+  /* ---------- sheets (settings, transcript) ---------- */
+  .sheet { position:fixed; z-index:6; top:calc(12px + var(--safe-t)); right:12px; bottom:calc(12px + var(--safe-b)); width:min(380px, calc(100vw - 24px));
+    border-radius:var(--r-lg); display:flex; flex-direction:column; box-shadow:0 0 0 1px var(--border) inset, var(--shadow); overflow:hidden;
+    animation:in .18s ease-out; }
+  .sheet[hidden] { display:none; }
+  @keyframes in { from { opacity:0; transform:translateX(12px); } }
+  .sheet header { display:flex; align-items:center; justify-content:space-between; padding:14px 12px 10px 18px; }
+  .sheet header h2 { margin:0; font-size:15px; font-weight:650; }
+  .sheet .body { flex:1; overflow:auto; padding:4px 18px 18px; }
+  .tabs { display:flex; gap:2px; margin:0 14px 6px; padding:3px; border-radius:12px; background:var(--surface-2); }
+  .tabs button { flex:1; border:0; background:none; height:30px; border-radius:9px; font-size:13px; font-weight:550; color:var(--text-2); }
+  .tabs button[aria-selected="true"] { background:var(--surface-3); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  .tab[hidden] { display:none; }
+  .group { padding:14px 0; border-bottom:1px solid var(--border); }
+  .group:last-child { border-bottom:0; }
+  .group h3 { margin:0 0 10px; font-size:12px; font-weight:600; color:var(--text-3); letter-spacing:.04em; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+  .row .lbl { min-width:0; }
+  .row .lbl div { font-weight:550; }
+  .row small, .note { display:block; color:var(--text-3); font-size:12px; line-height:1.45; }
+  .note { margin-top:8px; }
+  .seg { display:inline-flex; padding:3px; gap:2px; border-radius:10px; background:var(--surface-2); flex:none; }
+  .seg button { border:0; background:none; height:28px; padding:0 11px; border-radius:8px; font-size:12.5px; font-weight:550; color:var(--text-2); }
+  .seg button.on { background:var(--surface-3); color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.15); }
+  .toggle { position:relative; flex:none; width:42px; height:25px; border-radius:99px; border:0; background:var(--surface-3); transition:.2s; }
+  .toggle::after { content:""; position:absolute; top:3px; left:3px; width:19px; height:19px; border-radius:50%; background:#fff; transition:.2s; box-shadow:0 1px 2px rgba(0,0,0,.3); }
+  .toggle.on { background:var(--think); }
+  .toggle.on::after { left:20px; }
+  input[type=range] { accent-color:var(--accent); width:110px; vertical-align:middle; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px,1fr)); gap:8px; }
+  .opt { border:0; background:var(--surface-2); border-radius:var(--r-sm); padding:9px 10px; text-align:left; font-size:13px;
+    box-shadow:0 0 0 1px var(--border) inset; transition:background .15s, box-shadow .15s; }
+  .opt:hover { background:var(--surface-3); }
+  .opt.on { box-shadow:0 0 0 2px var(--accent) inset; }
+  .opt small { display:block; color:var(--text-3); font-size:11px; }
+  .members .opt { display:flex; align-items:center; gap:10px; }
+  .members .opt .ck { width:18px; height:18px; border-radius:6px; flex:none; box-shadow:0 0 0 1.5px var(--border-2) inset; display:grid; place-items:center; }
+  .members .opt.on .ck { background:var(--accent); box-shadow:none; color:var(--on-accent); }
+  .members .opt .ck svg { width:12px; height:12px; opacity:0; }
+  .members .opt.on .ck svg { opacity:1; }
+  .swatches { display:flex; gap:10px; flex-wrap:wrap; }
+  .swatches button { width:28px; height:28px; border-radius:50%; border:0; box-shadow:0 0 0 1px var(--border) inset; }
+  .swatches button.on { box-shadow:0 0 0 2px var(--bg2), 0 0 0 4px var(--text-2); }
+  form.stack { display:flex; flex-direction:column; gap:8px; margin:0; }
+  .field { height:36px; border:0; border-radius:var(--r-sm); padding:0 11px; font-size:13px; background:var(--surface-2); box-shadow:0 0 0 1px var(--border) inset; outline:none; }
+  .field:focus { box-shadow:0 0 0 1.5px var(--accent) inset; }
+  .btns { display:flex; gap:8px; }
+  .btn { height:34px; padding:0 14px; border:0; border-radius:var(--r-sm); font-size:13px; font-weight:600; background:var(--surface-3); }
+  .btn.primary { background:var(--accent); color:var(--on-accent); }
+  .stat { display:flex; gap:24px; margin-bottom:12px; }
+  .stat div b { display:block; font-size:24px; font-weight:650; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .stat div span { font-size:12px; color:var(--text-3); }
+  table.usage { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  table.usage th { text-align:right; font-weight:500; color:var(--text-3); padding:4px 0; font-size:11.5px; }
+  table.usage th:first-child, table.usage td:first-child { text-align:left; }
+  table.usage td { text-align:right; padding:6px 0; border-top:1px solid var(--border); }
+
+  /* transcript */
+  #logList { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px; }
+  #logList li { display:flex; flex-direction:column; gap:3px; }
+  #logList .who { font-size:11px; font-weight:650; letter-spacing:.06em; color:var(--text-3); }
+  #logList .who time { font-weight:400; margin-left:6px; }
+  #logList li.me .who { color:var(--text-2); }
+  #logList li.bot .who { color:var(--accent); }
+  #logList li.note .who { color:#a89cff; }
+  #logList .txt { font-size:14px; line-height:1.55; }
+  #logList li.me .txt { color:var(--text-2); }
+  .empty { color:var(--text-3); font-size:13px; text-align:center; padding:40px 10px; }
+
+  /* ---------- small screens ---------- */
+  @media (max-width: 760px) {
+    #top { grid-template-columns:1fr auto; row-gap:10px; padding-inline:12px; }
+    #modes { grid-column:1 / -1; grid-row:2; justify-self:stretch; overflow-x:auto; scrollbar-width:none; }
+    #modes button { flex:1; padding:0 10px; }
+    #modes button svg { display:none; }
+    #context, #pitchCard { top:calc(112px + var(--safe-t)); flex-wrap:wrap; border-radius:16px; justify-content:center; }
+    #captions { bottom:calc(150px + var(--safe-b)); }
+    #him { font-size:17px; }
+    .plate { padding:3px 8px 4px; }
+    .plate b { font-size:12px; }
+    .plate small { display:none; }
+    .dock-inner { gap:6px; }
+    #hf { padding:0 10px 0 8px; }
+    #hf .lab { display:none; }
+    .sheet { top:auto; left:0; right:0; bottom:0; width:auto; max-height:82vh; border-radius:var(--r-lg) var(--r-lg) 0 0; padding-bottom:var(--safe-b); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body data-mode="agent" data-state="idle">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 15a5 5 0 0 1 6 5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+</svg>
+
+<div id="stage"></div>
+<div id="scrim"></div>
+<div id="plates"></div>
+
+<header id="top">
+  <div class="brand">
+    <span class="name">Stanley</span>
+    <span class="status glass"><i></i><span id="stateName">连接中</span></span>
+    <span id="practiceTag">练习中</span>
+  </div>
+  <nav id="modes" class="glass" role="tablist" aria-label="模式">
+    <button role="tab" data-mode="agent" title="把你说的话发给终端里的 Claude Code"><svg><use href="#i-term"/></svg>Claude Code</button>
+    <button role="tab" data-mode="stanley" title="和 Stanley 聊天"><svg><use href="#i-chat"/></svg>Stanley</button>
+    <button role="tab" data-mode="panel" title="智库：几位不同社会位置的人一起帮你分析"><svg><use href="#i-panel"/></svg>智库</button>
+    <button role="tab" data-mode="notes" title="笔记：只记录，不回答"><svg><use href="#i-note"/></svg>笔记</button>
+    <button role="tab" data-mode="pitch" title="练习：读完后讲给老板、客户、面试官或投资人听，被追问，最后拿到点评"><svg><use href="#i-target"/></svg>练习</button>
+  </nav>
+  <div class="actions">
+    <button id="logBtn" class="icon glass" aria-expanded="false" aria-controls="log" title="对话记录"><svg><use href="#i-log"/></svg></button>
+    <button id="gear" class="icon glass" aria-expanded="false" aria-controls="settings" title="设置"><svg><use href="#i-gear"/></svg></button>
+  </div>
+</header>
+
+<div id="context" class="glass">
+  <span class="t" id="readingNow">还没设置在读什么</span>
+  <span class="meta" id="readingMeta"></span>
+  <button class="btn-sm" id="readingEdit" type="button">设置</button>
+  <button class="btn-sm" id="newBtn" type="button" title="开始读一份新报告：之后说的话都归到它下面">新报告</button>
+  <button class="btn-sm" id="dayBtn" type="button" title="把今天说的话按话题分开，各自整理成报告">整理今天</button>
+  <button class="btn-sm" id="discussBtn" type="button" title="让智库接着你最近的判断补充">智库补充</button>
+  <button class="btn-sm primary" id="finishBtn" type="button" title="整理成一页纸，存进 Obsidian">读完了</button>
+</div>
+
+<div id="pitchCard" class="glass">
+  <span class="lbl" id="pitchSrc"></span>
+  <span class="lbl">讲给</span>
+  <div class="seg" id="scenarios"></div>
+  <span id="pitchTimer"></span>
+  <button class="btn-sm primary" id="pitchStart" type="button">开始</button>
+  <button class="btn-sm" id="pitchEnd" type="button" hidden>结束并点评</button>
+</div>
+
+<section id="captions" aria-live="polite">
+  <div id="you"></div>
+  <div id="him"></div>
+  <div id="err"></div>
+  <div id="info"></div>
+</section>
+
+<footer id="dock">
+  <div class="dock-inner glass">
+    <button id="hf" type="button" aria-pressed="false" title="免提：不用按键，直接说话，可以随时打断"><span class="sw"></span><span class="lab">免提</span></button>
+    <button id="mic" type="button" title="点一下或按住空格说话" aria-label="说话"><svg><use href="#i-mic"/></svg></button>
+    <form id="controls">
+      <input id="txt" autocomplete="off" placeholder="打字给 Claude Code…">
+      <button id="send" class="icon" type="submit" title="发送" aria-label="发送"><svg><use href="#i-send"/></svg></button>
+    </form>
+  </div>
+  <div id="hint"></div>
+</footer>
+
+<aside id="log" class="sheet glass" hidden aria-label="对话记录">
+  <header><h2>对话记录</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+  <div class="body"><ol id="logList"></ol><div class="empty" id="logEmpty">这次打开页面后的对话会出现在这里。<br>完整记录在 Obsidian 的每日笔记里。</div></div>
+</aside>
+
+<aside id="onepager" class="sheet glass" hidden aria-label="一页纸">
+  <header><h2 id="opTitle">一页纸</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+  <div class="body"><div class="doc" id="opDoc"></div></div>
+  <footer><button class="btn primary" id="opCopy" type="button">复制</button><a class="btn" id="opOpen" href="#">在 Obsidian 打开</a></footer>
+</aside>
+
+<aside id="topics" class="sheet glass" hidden aria-label="今天整理">
+  <header><h2>今天整理</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+  <div class="body"><p id="tpHint"></p><div id="tpList"></div><datalist id="tpTitles"></datalist></div>
+  <footer><button class="btn" id="tpSplit" type="button">重新拆分</button><button class="btn primary" id="tpSave" type="button">生成报告</button><a class="btn" id="tpOpen" href="#" hidden>今天的索引</a></footer>
+</aside>
+
+<aside id="settings" class="sheet glass" hidden aria-label="设置">
+  <header><h2>设置</h2><button class="icon" data-close title="关闭"><svg><use href="#i-x"/></svg></button></header>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="talk" aria-selected="true">对话</button>
+    <button role="tab" data-tab="table">智库</button>
+    <button role="tab" data-tab="look">外观</button>
+    <button role="tab" data-tab="usage">用量</button>
+  </div>
+  <div class="body">
+    <div class="tab" data-tab="talk">
+      <div class="group">
+        <div class="row"><div class="lbl"><div>回答语言</div><small>你说什么语言都可以</small></div>
+          <div class="seg" id="lang"><button data-l="auto">自动</button><button data-l="zh">中文</button><button data-l="en">EN</button></div></div>
+      </div>
+      <div class="group">
+        <div class="row"><div class="lbl"><div>停顿多久算说完</div><small>念报告时调长一点，免得被打断</small></div>
+          <span><input id="pause" type="range" min="1" max="6" step="0.5"> <b id="pauseVal" style="font-variant-numeric:tabular-nums"></b></span></div>
+      </div>
+      <div class="group" id="readingGroup">
+        <h3>在读的材料（笔记模式）</h3>
+        <form id="reading" class="stack">
+          <input class="field" id="rTitle" placeholder="报告 / 论文标题">
+          <input class="field" id="rSource" placeholder="链接或文件路径（PDF、网页、Word 都行）">
+          <input class="field" id="rKeys" placeholder="容易听错的人名、术语（可选）">
+          <div class="btns"><button class="btn primary" type="submit">保存</button><button class="btn" type="button" id="rFile">选文件…</button><button class="btn" type="button" id="rClear">清除</button></div>
+          <input type="file" id="rFileIn" accept=".pdf,.docx,.doc,.html,.htm,.md,.txt" hidden>
+        </form>
+        <small class="note">也可以直接把 PDF 拖进页面。读完一节先说一两句你的判断；点「智库补充」听他们接着说；全部读完点「读完了」，生成一页纸存进 Stanley/Reading。</small>
+      </div>
+      <div class="group">
+        <div class="row"><div class="lbl"><div>练习模式</div><small>保留录音，分析语速、停顿、口头禅和音高</small></div>
+          <button class="toggle" id="practice" aria-label="练习模式"></button></div>
+      </div>
+    </div>
+    <div class="tab" data-tab="table" hidden>
+      <div class="group">
+        <h3>谁坐在桌边</h3>
+        <div class="grid members" id="members"></div>
+        <small class="note">三到五位效果最好。人设和知识库在 Obsidian 的 Stanley/Personas 里修改。</small>
+      </div>
+    </div>
+    <div class="tab" data-tab="look" hidden>
+      <div class="group"><h3>形象</h3><div class="grid" id="looks"></div>
+        <small class="note">把 .vrm 文件拖进页面可以试自己的角色（VRoid Hub 等）。</small></div>
+      <div class="group"><h3>强调色</h3><div class="swatches" id="accents"></div></div>
+      <div class="group"><h3>背景</h3><div class="seg" id="bgs"></div></div>
+    </div>
+    <div class="tab" data-tab="usage" hidden>
+      <div class="group" id="usage"></div>
+    </div>
+  </div>
+</aside>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"
+} }
+</script>
+<script type="module">
+// one id per open page; sent with every POST so the server knows which page should play sound
+const CLIENT = Math.random().toString(36).slice(2);
+{ const f = window.fetch; window.fetch = (u, o = {}) => (o.method || "GET") === "POST"
+    ? f(u, { ...o, headers: { ...(o.headers || {}), "X-Stanley-Client": CLIENT } }) : f(u, o); }
+
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { LOOKS, vrmAvatar, VRM_VOICES, FEMALE_DEFAULT } from "./avatars.js";
+
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { return localStorage.getItem("stanley." + k) ?? d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem("stanley." + k, v); } catch {} } };
+const post = (url, body) => fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+/* ---------------- scene ---------------- */
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$("stage").appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.45;
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+scene.add(new THREE.HemisphereLight(0xeef3ff, 0x20242c, 0.6));
+const key = new THREE.DirectionalLight(0xfff4e8, 1.5); key.position.set(2.5, 3, 4); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9cc8ff, 1.4); rim.position.set(-3, 2, -3); scene.add(rim);
+
+const stage = new THREE.Group(); scene.add(stage);
+const halo = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.012, 12, 200),
+  new THREE.MeshBasicMaterial({ color:0x5aa9ff, transparent:true, opacity:.6 }));
+halo.position.z = -0.8; stage.add(halo);
+const glow = new THREE.Mesh(new THREE.CircleGeometry(2.4, 64), new THREE.MeshBasicMaterial({
+  color:0x5aa9ff, transparent:true, opacity:.08, depthWrite:false }));
+glow.position.z = -1.2; stage.add(glow);
+
+let avatar = null;
+function setLook(id) {
+  if (!LOOKS[id]) id = "stanley";
+  if (avatar) { stage.remove(avatar.group); avatar.group.traverse(o => { o.geometry?.dispose(); }); avatar = null; }
+  store.set("look", id);
+  if (!panelCast) { avatar = LOOKS[id].make(); stage.add(avatar.group); }
+  post("/api/voice", LOOKS[id].voice || {}).catch(() => {});
+  document.querySelectorAll("#looks button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+}
+
+/* ---------------- panel (round-table) ---------------- */
+let panelCast = null, speaker = null;
+function layoutPanel() {
+  if (!panelCast) return;
+  // fit everyone across the visible width at the avatars' depth
+  const n = panelCast.length, vh = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const vw = vh * camera.aspect, gap = Math.min(3.0, vw * 0.92 / n), s = Math.min(0.55, gap * (camera.aspect < 1 ? 0.42 : 0.25));
+  panelCast.forEach((c, i) => {
+    c.av.group.position.set((i - (n - 1) / 2) * gap, vh * 0.04 - 0.2, 0);
+    c.inner.scale.setScalar(s); c.s = s;
+  });
+}
+async function setPanel(on) {
+  const j = await (await post("/api/panel", { on })).json();
+  if (panelCast) { for (const c of panelCast) stage.remove(c.av.group); panelCast = null; }
+  $("plates").innerHTML = "";
+  halo.visible = glow.visible = !on;
+  if (!on) { setLook(store.get("look", "stanley")); return; }
+  if (avatar) { stage.remove(avatar.group); avatar = null; }
+  panelCast = j.personas.map(p => {
+    const inner = (LOOKS[p.look] || LOOKS.stanley).make();
+    const holder = new THREE.Group(); holder.add(inner.group); stage.add(holder);
+    const plate = document.createElement("div"); plate.className = "plate glass";
+    plate.innerHTML = `<b>${esc(p.label)}</b><small>${esc(p.title || p.name)}</small>`; $("plates").append(plate);
+    return { ...p, inner: inner.group, av: { group: holder, update: f => inner.update(f) }, plate };
+  });
+  layoutPanel();
+}
+const _v = new THREE.Vector3();
+function placePlates() {
+  if (!panelCast) return;
+  for (const c of panelCast) {
+    c.av.group.getWorldPosition(_v); _v.y += 0.2 * (c.s || 0.5) + 1.05 * (c.s || 0.5);  // just above the head
+    _v.project(camera);
+    c.plate.style.left = ((_v.x + 1) / 2 * innerWidth) + "px";
+    c.plate.style.top = ((1 - _v.y) / 2 * innerHeight) + "px";
+  }
+}
+
+/* ---------------- settings: usage, members, looks, theme ---------------- */
+const KIND = { live:"Stanley 对话", panel:"智库", agent:"Claude Code", summary:"每日总结", "persona-memory":"人格记忆", practice:"练习报告", chat:"对话", other:"其他" };
+async function showUsage() {
+  try {
+    const u = await (await fetch("/api/usage")).json();
+    const $u = x => !x ? "—" : "$" + (x < 0.01 ? x.toFixed(4) : x.toFixed(2));
+    const tok = n => n > 1e6 ? (n / 1e6).toFixed(1) + "M" : n > 1e3 ? Math.round(n / 1e3) + "k" : n;
+    const rows = Object.entries(u.month.by).sort((a, b) => b[1].usd - a[1].usd)
+      .map(([k, v]) => `<tr><td>${esc(KIND[k] || k)}</td><td>${$u(u.today.by[k]?.usd || 0)}</td><td>${$u(v.usd)}</td><td>${tok(v.tokens)}</td></tr>`).join("");
+    const sub = u.plan && u.plan !== "api" && u.plan !== "unknown";
+    $("usage").innerHTML = `<div class="stat"><div><b>${$u(u.today.usd)}</b><span>今天</span></div><div><b>${$u(u.month.usd)}</b><span>本月</span></div><div><b>${tok(u.month.tokens)}</b><span>本月 tokens</span></div></div>`
+      + `<table class="usage"><tr><th>用途</th><th>今天</th><th>本月</th><th>tokens</th></tr>${rows}</table>`
+      + `<small class="note">${sub ? `你用的是 Claude ${esc(u.plan[0].toUpperCase() + u.plan.slice(1))} 订阅：不另外扣钱，占用订阅额度。金额是同样用量按 API 价格算的等价费用。` : "按 API 价格计费。"} Claude Code 一行按对话记录估算。</small>`;
+  } catch { $("usage").textContent = "—"; }
+}
+showUsage(); setInterval(showUsage, 60000);
+function showMembers(all) {
+  $("members").innerHTML = "";
+  for (const p of all || []) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "opt" + (p.active ? " on" : "");
+    b.innerHTML = `<span class="ck"><svg><use href="#i-check"/></svg></span><span>${esc(p.label)}<small>${esc(p.title || p.name)}</small></span>`;
+    b.onclick = async () => {
+      const j = await (await post("/api/personas", { name: p.name, active: !p.active })).json();
+      showMembers(j.all); if (panelCast) setPanel(true);
+    };
+    $("members").append(b);
+  }
+}
+fetch("/api/personas").then(r => r.json()).then(j => showMembers(j.all)).catch(() => {});
+
+let BASE_Y = 0.35;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h;
+  camera.position.set(0, 0.1, w < 600 ? 14 : 11.5);
+  BASE_Y = h < 700 ? 0.9 : 0.6; stage.position.y = BASE_Y;
+  camera.updateProjectionMatrix(); layoutPanel();
+}
+addEventListener("resize", resize); resize();
+
+const ACCENTS = { sky:"#5aa9ff", mint:"#3ddcb0", violet:"#a98bff", coral:"#ff8a6b", gold:"#f5c14b", rose:"#ff7aa8" };
+const BGS = { night:"夜", dusk:"暮", mint:"林", light:"浅" };
+let accent = new THREE.Color(ACCENTS.sky);
+function addLook(id, l) {
+  LOOKS[id] = l;
+  const b = document.createElement("button"); b.className = "opt"; b.dataset.id = id; b.textContent = l.label;
+  b.onclick = () => { setLook(id); preview(id); }; $("looks").append(b);
+}
+// short greeting in the new voice (not logged to the vault)
+function preview(id) { ac(); post("/api/say", { text: `Hi, I'm ${LOOKS[id].label}.`, log: false }); }
+const vrmErr = e => { $("err").textContent = "VRM 加载失败：" + e.message; };
+for (const [id, l] of Object.entries({ ...LOOKS })) addLook(id, l);
+// ready-made characters: every avatar/models/*.vrm, plus drag & drop your own .vrm
+const vrmModels = await fetch("/api/models").then(r => r.json()).catch(() => []);
+for (const f of vrmModels) addLook("vrm:" + f, { label: f.replace(/\.vrm$/i, "").replace(/[-_]/g, " "), voice: VRM_VOICES[f] || FEMALE_DEFAULT, make: () => vrmAvatar("models/" + encodeURIComponent(f), vrmErr) });
+addEventListener("dragover", e => { e.preventDefault(); if ([...e.dataTransfer.items].some(i => i.kind === "file")) document.body.classList.add("dropping"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("dropping");
+  const doc = [...e.dataTransfer.files].find(f => /\.(pdf|docx?|html?|md|txt)$/i.test(f.name));
+  if (doc) { if (appMode !== "notes") setAppMode("notes"); uploadReport(doc); return; }
+  const f = [...e.dataTransfer.files].find(f => /\.vrm$/i.test(f.name)); if (!f) return;
+  const id = "drop:" + f.name;
+  if (!LOOKS[id]) { const url = URL.createObjectURL(f); addLook(id, { label: f.name.replace(/\.vrm$/i, ""), voice: FEMALE_DEFAULT, make: () => vrmAvatar(url, vrmErr) }); }
+  setLook(id);
+});
+for (const [id, hex] of Object.entries(ACCENTS)) {
+  const b = document.createElement("button"); b.dataset.id = id; b.title = id; b.style.background = hex;
+  b.onclick = () => setAccent(id); $("accents").append(b);
+}
+for (const [id, label] of Object.entries(BGS)) {
+  const b = document.createElement("button"); b.dataset.id = id; b.textContent = label;
+  b.onclick = () => setBg(id); $("bgs").append(b);
+}
+function setAccent(id) {
+  if (!ACCENTS[id]) id = "sky";
+  accent = new THREE.Color(ACCENTS[id]); document.documentElement.style.setProperty("--accent", ACCENTS[id]);
+  store.set("accent", id);
+  document.querySelectorAll("#accents button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+}
+function setBg(id) {
+  if (!BGS[id]) id = "night";
+  document.body.dataset.bg = id; store.set("bg", id);
+  document.querySelectorAll("#bgs button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+}
+
+/* sheets */
+function openSheet(id, tab, force = false) {
+  for (const s of ["settings", "log", "onepager", "topics"]) {
+    const open = s === id && ($(s).hidden || !!tab || force);
+    $(s).hidden = !open;
+    if (s === "settings" || s === "log") $(s === "settings" ? "gear" : "logBtn").setAttribute("aria-expanded", String(open));
+  }
+  if (tab) showTab(tab);
+  if (id === "settings" && !$("settings").hidden) showUsage();
+}
+function showTab(t) {
+  document.querySelectorAll("#settings .tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  document.querySelectorAll("#settings .tab").forEach(d => d.hidden = d.dataset.tab !== t);
+}
+document.querySelectorAll("#settings .tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("gear").onclick = () => openSheet("settings");
+$("logBtn").onclick = () => openSheet("log");
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => openSheet(null));
+addEventListener("keydown", e => { if (e.key === "Escape") openSheet(null); });
+
+async function setPractice(on, push = true) {
+  $("practice").classList.toggle("on", on); document.body.classList.toggle("practice", on);
+  if (push) await post("/api/practice", { on });
+}
+$("practice").onclick = () => setPractice(!$("practice").classList.contains("on"));
+let readingSt = {};
+function showReading(r, st, note) {
+  if (st) readingSt = st;
+  const has = !!r?.title;
+  $("readingNow").innerHTML = has ? `正在读　<b>${esc(r.title)}</b>` : "还没设置在读什么　·　可以把 PDF 拖进来";
+  const k = readingSt.chars ? (readingSt.chars >= 10000 ? Math.round(readingSt.chars / 1000) + "k" : readingSt.chars) + " 字" : (r?.source ? "原文导入中…" : "没有原文");
+  $("readingMeta").className = "meta" + (note?.bad ? " bad" : "");
+  $("readingMeta").textContent = !has ? "" : note?.text || `${k} · ${readingSt.judgments || 0} 条判断`;
+  $("readingEdit").textContent = has ? "修改" : "设置";
+  $("pitchSrc").textContent = has ? `《${r.title}》` : "先在笔记里选好材料";
+  $("pitchSrc").title = has ? "练习用这份材料和它的一页纸" : "";
+  $("discussBtn").hidden = $("finishBtn").hidden = !has;
+  $("discussBtn").disabled = !readingSt.judgments;
+  $("finishBtn").disabled = !readingSt.judgments && !readingSt.chars;
+  $("finishBtn").title = readingSt.judgments || readingSt.chars ? "整理成一页纸，存进 Obsidian" : "先读一段，或说一两句你的判断";
+  if (r) { $("rTitle").value = r.title || ""; $("rSource").value = r.source || ""; $("rKeys").value = r.keywords || ""; }
+}
+let curReading = null;
+async function setReading(title, source, keywords) {
+  const j = await (await post("/api/reading", { title, source, keywords })).json();
+  curReading = j.reading; showReading(j.reading, j.status);
+}
+async function uploadReport(f) {
+  showReading(curReading?.title ? curReading : { title: f.name.replace(/\.[^.]+$/, ""), source: f.name }, { ...readingSt, chars: 0 }, { text: "原文导入中…" });
+  const j = await (await fetch("/api/reading/upload", { method:"POST", headers:{ "Content-Type": f.type || "application/octet-stream",
+    "X-Filename": encodeURIComponent(f.name) }, body: f })).json();
+  curReading = j.reading; showReading(j.reading, j.status, { text: "原文导入中…" });
+}
+$("rFile").onclick = () => $("rFileIn").click();
+$("rFileIn").onchange = e => { const f = e.target.files[0]; if (f) uploadReport(f); e.target.value = ""; };
+// 智库补充: the panel speaks, then you're back in notes
+let backToNotes = false;
+$("discussBtn").onclick = async () => {
+  ac(); backToNotes = true;
+  await setAppMode("panel");
+  const j = await (await post("/api/reading/discuss", {})).json();
+  if (j.error) { backToNotes = false; await setAppMode("notes"); $("err").textContent = j.error; }
+};
+$("finishBtn").onclick = async () => { $("finishBtn").disabled = true; await post("/api/reading/finish", {}); };
+/* 今天整理: the day's talk, split into topics; you rename / merge / skip, then it's written to Obsidian */
+const TP_KINDS = { reading:"读的", activity:"做的事", idea:"想法", skip:"不要" };
+let tp = null;
+function tpHint(t, bad = false) { $("tpHint").textContent = t; $("tpHint").className = bad ? "bad" : ""; }
+function tpBusy(b) { $("tpSplit").disabled = $("tpSave").disabled = b; }
+async function openTopics() {
+  openSheet("topics", null, true);
+  const j = await (await fetch("/api/topics")).json().catch(() => ({}));
+  if (j.topics) renderTopics(j); else splitTopics();
+}
+async function splitTopics() {
+  tpBusy(true); $("tpList").innerHTML = ""; $("tpOpen").hidden = true;
+  tpHint("正在按话题拆分今天说的话…（十几秒）");
+  const j = await (await post("/api/topics/propose", {})).json().catch(e => ({ error: String(e) }));
+  tpBusy(false);
+  if (j.error) return tpHint(j.error, true);
+  renderTopics(j);
+}
+function span(items) {
+  const ts = items.map(i => tp.entries[i]?.time).filter(Boolean).sort();
+  return !ts.length ? "" : ts[0] === ts.at(-1) ? ts[0] : `${ts[0]}–${ts.at(-1)}`;
+}
+function renderTopics(j) {
+  tp = j; tpBusy(false);
+  const done = !!j.applied;
+  tpHint(done ? `报告已存进 Obsidian（${j.applied.slice(11, 16)}）。点「看报告」查看，也可以直接生成一页纸或拿去练习。之后又读了新内容，可以再「重新拆分」。`
+              : "第一步：确认今天读了哪些东西。标题可以改，两条改成同一个标题就会合并，不需要的选「不要」。确认好点「生成报告」，每一份会整理成章节分明的报告（大约一分钟）。");
+  $("tpOpen").hidden = !j.index; $("tpOpen").href = j.index || "#";
+  $("tpTitles").innerHTML = j.topics.map(t => `<option value="${esc(t.title)}">`).join("");
+  const lines = items => `<details><summary>看原话（${items.length} 句）</summary><ol>${items.map(i =>
+    `<li><b>${esc(tp.entries[i]?.time)}</b> ${esc(tp.entries[i]?.text)}</li>`).join("")}</ol></details>`;
+  $("tpList").innerHTML = j.topics.map((t, i) => `<div class="tp" data-i="${i}">
+      <div class="top"><select class="field k">${Object.entries(TP_KINDS).map(([k, v]) => `<option value="${k}"${k === t.kind ? " selected" : ""}>${v}</option>`).join("")}</select>
+      <input class="field t" list="tpTitles" value="${esc(t.title)}"></div>
+      <div class="sum">${esc(span(t.items))}${t.existing ? " · 接着之前读的" : ""}${t.summary ? " · " + esc(t.summary) : ""}</div>
+      ${lines(t.items)}
+      ${done && t.kind !== "activity" ? `<div class="acts">${t.report ? `<button class="btn-sm primary" data-act="view">看报告</button>` : ""}<button class="btn-sm" data-act="finish">读完了 → 一页纸</button>
+        <button class="btn-sm" data-act="pitch">拿它练习</button>${t.obsidian ? `<a class="btn-sm" href="${esc(t.obsidian)}">口述整理</a>` : ""}</div>` : ""}
+    </div>`).join("")
+    + (j.skip?.length ? `<div class="tp off"><div class="sum">没归类的话</div>${lines(j.skip)}</div>` : "");
+  document.querySelectorAll("#tpList .tp[data-i] select").forEach(s => s.onchange = () => s.closest(".tp").classList.toggle("off", s.value === "skip"));
+  document.querySelectorAll("#tpList [data-act]").forEach(b => b.onclick = async () => {
+    const t = tp.topics[+b.closest(".tp").dataset.i];
+    if (b.dataset.act === "view") return showOnePager({ kind: "report", title: t.title, text: t.report, obsidian: t.obsidian });
+    if (curReading?.title !== t.title) await setReading(t.title, "", "");
+    openSheet(null);
+    if (b.dataset.act === "finish") { await setAppMode("notes"); await post("/api/reading/finish", {}); }
+    else await setAppMode("pitch");
+  });
+}
+$("dayBtn").onclick = openTopics;
+$("newBtn").onclick = async () => {
+  const title = (prompt("新报告叫什么？（之后说的话都会归到它下面）", "") || "").trim();
+  if (!title) return;
+  const j = await (await post("/api/reading", { title, source: "", keywords: "", fresh: true })).json();
+  curReading = j.reading; showReading(j.reading, j.status, { text: "开始读，之后说的话都归到这份报告" });
+};
+$("tpSplit").onclick = splitTopics;
+$("tpSave").onclick = async () => {
+  if (!tp) return;
+  const rows = [...document.querySelectorAll("#tpList .tp[data-i]")].map(d => {
+    const t = tp.topics[+d.dataset.i];
+    return { title: d.querySelector(".t").value.trim(), kind: d.querySelector(".k").value, items: t.items, summary: t.summary };
+  }).filter(t => t.kind !== "skip" && t.title);
+  if (!rows.length) return tpHint("没有要保存的话题", true);
+  tpBusy(true); tpHint("正在把每个话题整理成报告，写进 Obsidian…（大约一分钟，可以先做别的）");
+  const j = await (await post("/api/topics/apply", { topics: rows })).json().catch(e => ({ error: String(e) }));
+  if (j.error) { tpBusy(false); tpHint(j.error, true); }
+};
+function md(t) {  // just enough Markdown for the one-pager
+  return t.split("\n").map(l => {
+    const x = esc(l).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/「(.+?)」/g, "「<b>$1</b>」").replace(/（待核实）/g, '<span class="unv">（待核实）</span>');
+    if (l.startsWith("# ")) return `<h1>${x.slice(2)}</h1>`;
+    if (l.startsWith("#### ")) return `<h4>${x.slice(5)}</h4>`;
+    if (l.startsWith("### ")) return `<h2>${x.slice(4)}</h2>`;
+    if (l.startsWith("## ")) return `<h3>${x.slice(3)}</h3>`;
+    if (l.startsWith("> ")) return `<blockquote>${x.slice(5).replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank">$1</a>')}</blockquote>`;
+    if (/^\s+[-*] /.test(l)) return `<ul><li class="sub">${x.trim().slice(2)}</li></ul>`;
+    if (/^[-*] /.test(l)) return `<ul><li>${x.slice(2)}</li></ul>`;
+    return x ? `<p>${x}</p>` : "";
+  }).join("").replace(/<\/ul><ul>/g, "");
+}
+let opText = "";
+function showOnePager(ev) {
+  opText = ev.text; $("opDoc").innerHTML = md(ev.text); $("opOpen").href = ev.obsidian || "#";
+  $("opTitle").textContent = ev.kind === "coach" ? "练习反馈" : ev.kind === "report" ? "读书报告" : "一页纸";
+  if (ev.kind === "report") return openSheet("onepager", null, true);
+  openSheet("onepager", null, true);
+  logLine("bot", ev.kind === "coach" ? "练习反馈" : "一页纸", ev.kind === "coach" ? "点评已存进 Obsidian 的 Stanley/Pitch" : `《${ev.title}》已存进 Obsidian`);
+}
+$("opCopy").onclick = async () => { try { await navigator.clipboard.writeText(opText); $("opCopy").textContent = "已复制"; setTimeout(() => $("opCopy").textContent = "复制", 1500); } catch {} };
+$("reading").onsubmit = e => { e.preventDefault(); setReading($("rTitle").value, $("rSource").value, $("rKeys").value); };
+$("rClear").onclick = () => setReading("", "", "");
+$("readingEdit").onclick = () => { openSheet("settings", "talk"); $("rTitle").focus(); };
+setLook(store.get("look", "stanley")); setAccent(store.get("accent", "sky")); setBg(store.get("bg", "night"));
+fetch("/api/state").then(r => r.json()).then(s => { setPractice(!!s.practice, false); curReading = s.reading; showReading(s.reading, s.reading_status || {}); }).catch(() => {});
+
+/* ---------------- state ---------------- */
+const STATE_COL = { listening:"#3ddc84", thinking:"#f5b942" };
+const STATE_ZH = { idle:"待机", listening:"在听", thinking:"思考中", speaking:"在说", offline:"离线" };
+let mode = "idle", level = 0, mouthOpen = 0, blinkT = 3, blink = 0;
+const gaze = { x:0, y:0 }, gazeT = { x:0, y:0 };
+function setMode(m) {
+  mode = ["idle","listening","thinking","speaking"].includes(m) ? m : "idle";
+  document.body.dataset.state = mode; $("stateName").textContent = STATE_ZH[mode];
+  $("mic").classList.toggle("hot", liveOn && mode === "listening");
+}
+
+function refreshReading() { fetch("/api/state").then(r => r.json()).then(s => { curReading = s.reading; showReading(s.reading, s.reading_status || {}); }).catch(() => {}); }
+// run f once nothing is playing or queued (the panel has finished speaking)
+function whenQuiet(f) { const t = setInterval(() => { if (!playing && !loading && !queue.length) { clearInterval(t); f(); } }, 400); }
+
+/* ---------------- transcript (this page session) ---------------- */
+let lastLog = null;
+function logLine(kind, who, text, key) {
+  if (!text) return;
+  $("logEmpty").hidden = true;
+  if (key && lastLog?.key === key) { lastLog.txt.textContent += " " + text; return; }
+  const li = document.createElement("li"); li.className = kind;
+  const t = new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+  li.innerHTML = `<div class="who">${esc(who)}<time>${t}</time></div><div class="txt"></div>`;
+  li.querySelector(".txt").textContent = text;
+  $("logList").append(li); lastLog = { key, txt: li.querySelector(".txt") };
+  if (!key) lastLog = null;
+  li.scrollIntoView({ block:"end" });
+}
+function showSpeech(ev) {
+  const who = ev.label ? `${ev.label}${ev.speaker ? "" : ""}` : (ev.live ? "Stanley" : "Claude Code");
+  $("him").innerHTML = `<span class="who">${esc(who)}</span>${esc(ev.text)}`;
+}
+
+/* ---------------- audio: playback with lip-sync ---------------- */
+let actx, analyser, buf;
+function ac() {
+  if (!actx) {
+    actx = new AudioContext();
+    analyser = actx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.3;
+    buf = new Float32Array(analyser.fftSize);
+    analyser.connect(actx.destination);
+  }
+  if (actx.state === "suspended") actx.resume();
+  return actx;
+}
+function rms(an) { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; return Math.sqrt(s / buf.length); }
+let loading = false, playing = null, queue = [], liveGen = 0, liveOn = false, notesOn = false;
+const idleMode = () => liveOn ? "listening" : "idle";
+async function playSpeech(url, opts = {}) {
+  const ctx = ac();
+  const audio = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+  if (opts.gen !== undefined && opts.gen < liveGen) return;  // stale (interrupted)
+  if (playing) try { playing.onended = null; playing.stop(); } catch {}
+  const src = ctx.createBufferSource(); src.buffer = audio; src.connect(analyser);
+  playing = src; setMode("speaking");
+  src.onended = () => { if (playing === src) { playing = null; playNext() || setMode(idleMode()); } };
+  src.start();
+}
+// live replies arrive sentence by sentence: play them back to back
+function enqueue(ev) {
+  if (ev.gen < liveGen) return;
+  liveGen = ev.gen;
+  queue.push(ev);
+  if (!playing && !loading) playNext();
+}
+let played = [];
+function playNext() {
+  const ev = queue.shift(); if (!ev) return false;
+  if (ev.gen !== played.gen) { played = []; played.gen = ev.gen; }
+  played.push(ev.text);
+  speaker = ev.speaker || null;
+  if (panelCast) for (const c of panelCast) c.plate.classList.toggle("on", c.name === speaker);
+  showSpeech(ev);
+  loading = true;  // block a second playNext while this clip downloads/decodes
+  playSpeech(ev.audio, { gen: ev.gen }).catch(() => {}).finally(() => { loading = false; if (!playing) playNext() || setMode(idleMode()); });
+  return true;
+}
+function stopSpeaking() {
+  queue = []; loading = false;
+  if (playing) { try { playing.onended = null; playing.stop(); } catch {} playing = null; }
+}
+
+/* ---------------- modes ---------------- */
+// agent   = push-to-talk / typing goes to Claude Code in the terminal
+// stanley = talk with Stanley (push-to-talk, or hands-free)
+// panel   = the round-table (push-to-talk, or hands-free)
+// notes   = hands-free dictation, nothing answers
+let appMode = "agent";
+const HINTS = {
+  agent:   () => `按住 <kbd>空格</kbd> 说话，松开就发给终端里的 Claude Code`,
+  stanley: () => liveOn ? `免提中：直接说，随时可以打断他` : `按住 <kbd>空格</kbd> 和 Stanley 说话，或打开免提`,
+  panel:   () => (liveOn ? `免提中：直接说，随时可以打断` : `按住 <kbd>空格</kbd> 说话，或打开免提`) + `　·　点名可以让某人先说，比如「让媒体说说」`,
+  notes:   () => `读完一节，先说一两句你的判断　·　我只记录不回答　·　停顿 3 秒算一段`,
+  pitch:   () => pitchSt.active ? `先讲结论：发现了什么、为什么重要、建议做什么　·　被追问时正面回答` : `选一个对象，点「开始」，用一分钟讲你的发现`,
+};
+const PLACEHOLDER = { agent:"打字给 Claude Code…", stanley:"打字给 Stanley…", panel:"打字给智库…", notes:"打字记一条笔记…", pitch:"打字回答…" };
+function chrome() {
+  document.body.dataset.mode = appMode;
+  document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === appMode)));
+  $("hf").setAttribute("aria-pressed", String(liveOn && !notesOn));
+  $("txt").placeholder = PLACEHOLDER[appMode];
+  $("hint").innerHTML = HINTS[appMode]();
+  $("mic").classList.toggle("hot", liveOn && mode === "listening");
+}
+async function setAppMode(m, { restoring = false } = {}) {
+  const prev = appMode; appMode = m; store.set("mode", m); chrome();
+  if (prev !== m) { $("you").textContent = ""; $("him").textContent = ""; $("err").textContent = ""; }
+  if (m === "panel") { if (!panelCast) await setPanel(true); }
+  else if (panelCast || prev === "panel") await setPanel(false);
+  if (m === "notes") { if (!notesOn && !restoring) await setLive(true, true); }
+  else if (notesOn) await setLive(false);
+  if (m === "agent" && liveOn) await setLive(false);
+  if (prev === "pitch" && m !== "pitch") { if (pitchSt.active) { pitchSt = await (await post("/api/pitch/end", { cancel: true })).json(); } showPitch(); setLook(store.get("look", "stanley")); }
+  if (m === "pitch") showPitch();
+  if ((m === "stanley" || m === "panel" || m === "pitch") && !restoring && store.get("hf", "0") === "1" && !liveOn) await setLive(true);
+  chrome();
+}
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { ac(); setAppMode(b.dataset.mode); });
+
+/* ---------------- practice (练习) ---------------- */
+let pitchSt = { active:false, roles:{} }, scenario = store.get("scenario", "boss"), turnT0 = 0;
+const SCEN = { boss:"老板", client:"客户", interview:"面试官", investor:"投资人" };
+for (const [k, v] of Object.entries(SCEN)) {
+  const b = document.createElement("button"); b.dataset.s = k; b.textContent = v;
+  b.onclick = () => { if (pitchSt.active) return; scenario = k; store.set("scenario", k); showPitch(); };
+  $("scenarios").append(b);
+}
+function showRole() {  // the role's avatar on stage (your chosen look comes back when you leave)
+  const r = pitchSt.roles?.[pitchSt.scenario || scenario]; if (!r || panelCast) return;
+  if (avatar) { stage.remove(avatar.group); avatar = null; }
+  avatar = (LOOKS[r.look] || LOOKS.stanley).make(); stage.add(avatar.group);
+}
+function showPitch() {
+  document.querySelectorAll("#scenarios button").forEach(b => { b.classList.toggle("on", b.dataset.s === (pitchSt.scenario || scenario)); b.disabled = pitchSt.active && b.dataset.s !== pitchSt.scenario; });
+  $("pitchStart").hidden = pitchSt.active; $("pitchEnd").hidden = !pitchSt.active;
+  if (appMode === "pitch") showRole();
+  chrome();
+}
+$("pitchStart").onclick = async () => {
+  ac(); pitchSt = await (await post("/api/pitch/start", { scenario })).json(); showPitch();
+  $("you").textContent = ""; $("him").textContent = "";
+};
+$("pitchEnd").onclick = async () => {
+  pitchSt = { ...pitchSt, active:false }; showPitch();
+  await post("/api/pitch/end", {});
+};
+fetch("/api/pitch").then(r => r.json()).then(j => { pitchSt = j; showPitch(); }).catch(() => {});
+$("hf").onclick = async () => { ac(); const on = !(liveOn && !notesOn); store.set("hf", on ? "1" : "0"); await setLive(on); chrome(); };
+
+/* ---------------- mic ---------------- */
+let rec, micStream, micAnalyser, chunks = [];
+async function startRec() {
+  if (rec?.state === "recording") return;
+  $("err").textContent = "";
+  try {
+    const ctx = ac();
+    micStream ??= await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:true, noiseSuppression:true } });
+    if (!micAnalyser) { micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 1024; ctx.createMediaStreamSource(micStream).connect(micAnalyser); }
+  } catch (e) { $("err").textContent = "麦克风被拦截了：" + e.message; return; }
+  if (playing) try { playing.stop(); } catch {}
+  chunks = [];
+  rec = new MediaRecorder(micStream, MediaRecorder.isTypeSupported("audio/webm") ? { mimeType:"audio/webm" } : {});
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = send;
+  rec.start(); rec.t0 = turnT0 = performance.now();
+  $("mic").classList.add("rec"); setMode("listening");
+}
+function stopRec() { if (rec?.state === "recording") { rec.stop(); $("mic").classList.remove("rec"); } }
+async function send() {
+  if (performance.now() - rec.t0 < 400) { setMode(idleMode()); return; }
+  setMode("thinking");
+  const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+  try {
+    const url = appMode === "notes" ? "/api/note" : appMode === "agent" ? "/api/utterance" : "/api/live";
+    const j = await (await fetch(url, { method:"POST", headers:{ "Content-Type": blob.type }, body: blob })).json();
+    if (j.error) throw new Error(j.error);
+  } catch (e) { $("err").textContent = e.message; setMode("idle"); }
+}
+$("mic").onclick = () => rec?.state === "recording" ? stopRec() : startRec();
+const typing = () => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
+addEventListener("keydown", e => { if (e.code === "Space" && !typing() && !e.repeat) { e.preventDefault(); startRec(); } });
+addEventListener("keyup", e => { if (e.code === "Space" && !typing()) { e.preventDefault(); stopRec(); } });
+$("controls").onsubmit = async e => {
+  e.preventDefault(); const t = $("txt").value.trim(); if (!t) return;
+  $("txt").value = ""; ac();
+  const to = appMode === "notes" ? "note" : appMode === "agent" ? "agent" : "live";
+  await post("/api/text", { text: t, to });
+};
+
+/* ---------------- hands-free: VAD + barge-in ---------------- */
+// Always listening. A turn starts when the voice rises above the noise floor and ends after the
+// chosen pause; it is sent as a WAV. If you start talking while someone speaks, they stop
+// (barge-in). Browser echo cancellation keeps their own voice from triggering it.
+const VAD = { frame: 1024, preroll: 8, startFrames: 3, bargeFrames: 5, endMs: 2500, minMs: 350, maxMs: 120000 };
+function showLang(l) { document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.l === l)); }
+document.querySelectorAll("#lang button").forEach(b => b.onclick = async () => showLang((await (await post("/api/lang", { lang: b.dataset.l })).json()).lang));
+fetch("/api/lang").then(r => r.json()).then(j => showLang(j.lang)).catch(() => {});
+function setPause(v) { v = +v || 2.5; VAD.endMs = v * 1000; store.set("pause", v); $("pause").value = v; $("pauseVal").textContent = v + " 秒"; }
+$("pause").oninput = e => setPause(e.target.value);
+setPause(store.get("pause", 2.5));
+let liveNode, liveSrc, liveStream, floor = 0.004, voiced = 0, silentMs = 0, inTurn = false, turnMs = 0;
+let pre = [], turn = [];
+async function setLive(on, notes = false) {
+  if (on && liveOn) await setLive(false);
+  notesOn = on && notes; liveOn = on;
+  if (!on) {
+    liveNode?.disconnect(); liveSrc?.disconnect(); liveStream?.getTracks().forEach(t => t.stop());
+    liveNode = liveSrc = liveStream = null; inTurn = false; setMode("idle"); chrome(); return;
+  }
+  const ctx = ac();
+  try {
+    liveStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
+  } catch (e) { $("err").textContent = "麦克风被拦截了：" + e.message; return setLive(false); }
+  liveSrc = ctx.createMediaStreamSource(liveStream);
+  liveNode = ctx.createScriptProcessor(VAD.frame, 1, 1);
+  const sink = ctx.createGain(); sink.gain.value = 0; liveNode.connect(sink); sink.connect(ctx.destination);
+  liveSrc.connect(liveNode);
+  const frameMs = VAD.frame / ctx.sampleRate * 1000;
+  liveNode.onaudioprocess = e => {
+    if (rec?.state === "recording") return;  // push-to-talk in progress: don't double-capture
+    const x = new Float32Array(e.inputBuffer.getChannelData(0));
+    let s = 0; for (const v of x) s += v * v; const r = Math.sqrt(s / x.length);
+    level += (Math.min(1, r * 10) - level) * 0.4;
+    const speaking = !!playing || queue.length > 0;
+    const thr = speaking ? Math.max(floor * 6, 0.035) : Math.max(floor * 3, 0.012);
+    if (!inTurn) {
+      pre.push(x); if (pre.length > VAD.preroll) pre.shift();
+      if (r > thr) voiced++; else { voiced = 0; floor = floor * 0.97 + r * 0.03; }
+      if (voiced >= (speaking ? VAD.bargeFrames : VAD.startFrames)) {
+        if (speaking && !notesOn) { stopSpeaking(); post("/api/live/interrupt", { played: [...played] }); }
+        inTurn = true; turn = pre.slice(); pre = []; silentMs = 0; turnMs = 0; voiced = 0; turnT0 = performance.now();
+        setMode("listening"); $("you").textContent = "…";
+      }
+    } else {
+      turn.push(x); turnMs += frameMs;
+      silentMs = r > Math.max(floor * 2, 0.008) ? 0 : silentMs + frameMs;
+      if (silentMs >= (notesOn ? Math.max(VAD.endMs, 3000) : VAD.endMs) || turnMs >= VAD.maxMs) {
+        inTurn = false;
+        if (turnMs - silentMs >= VAD.minMs) sendLive(turn, ctx.sampleRate);
+        else setMode("listening");
+        turn = [];
+      }
+    }
+  };
+  setMode("listening"); chrome();
+}
+function toWav(chunks, rate) {
+  // native sample rate; the server resamples with ffmpeg (proper low-pass, no aliasing)
+  const n = chunks.reduce((a, c) => a + c.length, 0), pcm = new Int16Array(n);
+  let o = 0; for (const c of chunks) for (const v of c) pcm[o++] = Math.max(-1, Math.min(1, v)) * 0x7fff;
+  const b = new ArrayBuffer(44 + pcm.byteLength), d = new DataView(b);
+  const w = (p, str) => [...str].forEach((ch, i) => d.setUint8(p + i, ch.charCodeAt(0)));
+  w(0, "RIFF"); d.setUint32(4, 36 + pcm.byteLength, true); w(8, "WAVEfmt ");
+  d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
+  w(36, "data"); d.setUint32(40, pcm.byteLength, true); new Int16Array(b, 44).set(pcm);
+  return new Blob([b], { type: "audio/wav" });
+}
+async function sendLive(chunks, rate) {
+  setMode("thinking");
+  try {
+    const j = await (await fetch(notesOn ? "/api/note" : "/api/live", { method:"POST", headers:{ "Content-Type":"audio/wav" }, body: toWav(chunks, rate) })).json();
+    if (!j.text && mode === "thinking") { setMode("listening"); $("you").textContent = ""; }
+  } catch (e) { $("err").textContent = e.message; setMode("listening"); }
+}
+
+/* ---------------- server events ---------------- */
+const es = new EventSource("/api/events");
+es.onmessage = m => {
+  const ev = JSON.parse(m.data);
+  if (ev.type === "hello") { setMode("idle"); return; }
+  if (ev.type === "lang") { showLang(ev.lang); return; }
+  if (ev.type === "reading") { curReading = ev.reading; showReading(ev.reading, ev.status, ev.error ? { text: ev.error, bad: true } : null); if (ev.error) $("err").textContent = ev.error; else if (ev.text) $("info").textContent = ev.text; return; }
+  if (ev.type === "onepager") { showOnePager(ev); refreshReading(); setMode(idleMode()); $("err").textContent = ""; $("info").textContent = ""; if (ev.kind === "coach") { pitchSt.active = false; showPitch(); } return; }
+  if (ev.type === "topics") { renderTopics(ev); refreshReading(); setMode(idleMode()); $("info").textContent = ""; logLine("bot", "今天整理", "已按话题存进 Obsidian"); return; }
+  if (ev.type === "practice") { setPractice(ev.on, false); return; }
+  if (ev.type === "user" && ev.note) { $("you").textContent = ev.text; $("him").textContent = "✓ 已记下"; logLine("note", curReading?.title ? "读书笔记" : "笔记", ev.text); setMode(idleMode()); refreshReading(); return; }
+  if (ev.type === "user") { $("you").textContent = ev.text; $("him").textContent = ""; $("err").textContent = ""; logLine("me", "你", ev.text); }
+  if (ev.type === "agent") { $("him").textContent = ev.text; logLine("bot", "Claude Code", ev.text); }
+  if (ev.type === "error") { $("err").textContent = ev.text; $("info").textContent = ""; if (!$("topics").hidden) { tpBusy(false); tpHint(ev.text, true); } }
+  if (ev.type === "status") $("info").textContent = ev.text && /^[(（]/.test(ev.text) ? ev.text.replace("(nothing heard)", "（没听到声音）") : "";
+  if (ev.type === "speak") logLine("bot", ev.label || (ev.live ? "Stanley" : "Claude Code"), ev.text, `${ev.gen}:${ev.speaker || ""}`);
+  // several Stanley tabs open: only the one you last used plays sound (no echo)
+  if (ev.type === "speak" && ev.owner && ev.owner !== CLIENT) { showSpeech(ev); return; }
+  if (ev.type === "speak" && ev.live) { if (!notesOn) enqueue(ev); return; }
+  if (ev.type === "live-done") { if (backToNotes) { backToNotes = false; whenQuiet(() => setAppMode("notes")); } return; }
+  if (ev.type === "speak") {
+    showSpeech(ev);
+    playSpeech(ev.audio).catch(e => { $("err").textContent = "声音没放出来：" + e.message + "（点一下页面再试）"; setMode("idle"); });
+    return;
+  }
+  if (ev.state && mode !== "listening" && !(mode === "speaking" && playing)) setMode(ev.state === "idle" ? idleMode() : ev.state);
+};
+es.onerror = () => { document.body.dataset.state = "offline"; $("stateName").textContent = STATE_ZH.offline; };
+addEventListener("pointerdown", () => ac(), { once:true });
+addEventListener("pointermove", e => { gazeT.x = e.clientX / innerWidth * 2 - 1; gazeT.y = -(e.clientY / innerHeight * 2 - 1); });
+
+/* restore: the server knows whether the panel is on; otherwise the last mode (mic stays off until you ask) */
+{
+  const j = await fetch("/api/personas").then(r => r.json()).catch(() => ({}));
+  const m = j.on ? "panel" : store.get("mode", "agent");
+  await setAppMode(["agent", "stanley", "panel", "notes", "pitch"].includes(m) ? m : "agent", { restoring: true });
+}
+
+/* ---------------- animate ---------------- */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const target = mode === "speaking" && analyser ? Math.min(1, rms(analyser) * 10) : 0;
+  mouthOpen += (target - mouthOpen) * Math.min(1, dt * (target > mouthOpen ? 28 : 16));
+  if (liveOn) {}
+  else if (mode === "listening" && micAnalyser) { micAnalyser.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; level += (Math.min(1, Math.sqrt(s / buf.length) * 10) - level) * 0.3; }
+  else level *= 0.9;
+  $("mic").style.setProperty("--lvl", mode === "listening" ? level.toFixed(3) : 0);
+  if (appMode === "pitch") {
+    const talking = pitchSt.active && (rec?.state === "recording" || inTurn);
+    const sec = talking ? (performance.now() - turnT0) / 1000 : 0;
+    const txt = talking ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}` : "";
+    if ($("pitchTimer").textContent !== txt) $("pitchTimer").textContent = txt;
+    $("pitchTimer").classList.toggle("over", sec > 60);
+  }
+  gaze.x += (gazeT.x - gaze.x) * 0.06; gaze.y += (gazeT.y - gaze.y) * 0.06;
+  blinkT -= dt;
+  if (blinkT < 0) { blink = Math.sin(Math.min(1, -blinkT / 0.16) * Math.PI); if (blinkT < -0.16) { blinkT = 2 + Math.random() * 4; blink = 0; } }
+  const ringCol = mode === "speaking" || mode === "idle" ? accent : new THREE.Color(STATE_COL[mode]);
+  halo.material.color.lerp(ringCol, 0.15); glow.material.color.copy(halo.material.color);
+  halo.material.opacity = mode === "idle" ? 0.3 : 0.8;
+  glow.material.opacity = 0.06 + (mode === "speaking" ? mouthOpen * 0.12 : mode === "listening" ? level * 0.1 : 0.02);
+  halo.scale.setScalar(1 + (mode === "listening" ? level * 0.12 : mode === "speaking" ? mouthOpen * 0.05 : Math.sin(t * 2) * 0.008));
+  halo.rotation.z += dt * (mode === "thinking" ? 2.2 : 0.1);
+  avatar?.update({ t, dt, mode, mouth: mouthOpen, level, gaze, blink, accent });
+  if (panelCast) {
+    const si = panelCast.findIndex(c => c.name === speaker);
+    panelCast.forEach((c, i) => {
+      const talking = mode === "speaking" && i === si;
+      // others turn toward whoever is talking
+      const look = si >= 0 && !talking ? { x: Math.sign(si - i) * 0.6, y: 0 } : gaze;
+      c.av.update({ t: t + i * 1.7, dt, mode: talking ? "speaking" : mode === "speaking" ? "idle" : mode,
+                    mouth: talking ? mouthOpen : 0, level, gaze: look, blink: i === 1 ? blink : 0, accent });
+    });
+    placePlates();
+  }
+  renderer.render(scene, camera);
+});
+window.stanley = { get mode() { return mode; }, get mouth() { return mouthOpen; }, setLook, setAccent, setBg, setAppMode };
+</script>
+</body>
+</html>

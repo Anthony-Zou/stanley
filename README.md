@@ -1,0 +1,79 @@
+# Stanley
+
+**A 3D voice companion for thinking out loud while you read, and a face, voice and memory for Claude Code and Codex.**
+
+Pick an anime-style 3D character (any VRM), talk to it in Chinese, English or both, and
+everything you say lands as plain markdown in your Obsidian vault. Read a report out loud and
+Stanley turns your spoken thoughts into a one-page summary that keeps *your* judgments apart
+from the source text. Ask a panel of characters (policy, capital, academia, street, media) what
+they see in it, then rehearse pitching it to a boss, client, interviewer or investor.
+
+Speech recognition, voices and memory run on your Mac. Answers come from the Claude Code or
+Codex you already use.
+
+![Panel of 3D characters discussing a question](docs/ui/panel.jpg)
+
+## What makes it different
+
+| | Stanley |
+|---|---|
+| **3D characters you can swap** | Any `.vrm` (VRoid Studio, VRoid Hub, the bundled CC0 samples), with lip-sync |
+| **Talk, don't type** | Hold Space or go hands-free; whisper.cpp large-v3-turbo handles 中英混合 speech |
+| **Local voice and memory** | whisper.cpp for listening, Ollama phonon / Kokoro / macOS voices for speaking, markdown notes searched with [qmd](https://github.com/tobi/qmd) |
+| **Plugs into your agent** | Claude Code (hooks) or Codex: your voice goes into the agent's prompt, its last line is spoken back |
+| **Built for reading** | Spoken notes → per-report notes → 一页纸 one-pager; your judgments are tagged, unverified claims are marked |
+| **A panel, not a chatbot** | Several characters with their own knowledge folders build on each other's points |
+| **Practice mode** | Pitch what you read, get grilled, get a coaching card with pace and filler-word stats |
+
+## Install (macOS, Apple Silicon)
+
+```bash
+git clone https://github.com/Anthony-Zou/stanley.git
+cd stanley
+./install.sh          # Homebrew deps, whisper models, Ollama phonon voice, qmd, sample characters
+./install.sh --all    # optional: natural Chinese voices (Kokoro, ~380 MB)
+```
+
+You also need [Claude Code](https://claude.com/claude-code) (or Codex) signed in.
+
+## Run
+
+```bash
+export STANLEY_VAULT_DIR=~/Documents/MyVault/Stanley   # optional, a folder in your Obsidian vault
+./up.sh ~/path/to/your/project          # Claude Code
+./up.sh ~/path/to/your/project codex    # Codex
+./down.sh                               # stop
+```
+
+The page opens at http://localhost:7788. Hold **Space** to talk.
+
+| Mode | What it does |
+|---|---|
+| **Claude Code** | Your speech is typed into the agent; it answers in the terminal and speaks a one-line summary |
+| **Stanley** | Live, hands-free chat with the character; interrupt any time |
+| **智库 Panel** | Several characters discuss your question from different angles |
+| **笔记 Notes** | Only listens and writes down. 整理今天 splits the day into topics; 读完了 writes the one-pager |
+| **练习 Practice** | Pitch, take follow-up questions, get a coaching note |
+
+![Swap characters, colours and backgrounds](docs/ui/avatars.jpg)
+
+Full feature guide and configuration: [docs/GUIDE.md](docs/GUIDE.md) · 中文说明: [README.zh-CN.md](README.zh-CN.md)
+
+## Privacy
+
+- Audio is transcribed on your machine. Recordings are deleted after 7 days (except in practice mode).
+- Notes are plain markdown in a folder you choose. Nothing is uploaded except the text you send to your agent.
+- Usage and cost of every Claude call is logged locally (`.state/usage.jsonl`) and shown on the page.
+
+## Credits
+
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT) ·
+[three-vrm](https://github.com/pixiv/three-vrm) (MIT) ·
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (Apache-2.0) ·
+[Ollama phonon](https://ollama.com/library/phonon) ·
+[qmd](https://github.com/tobi/qmd) ·
+sample characters by VRoid Project / pixiv / VirtualCast (see [avatar/models/LICENSES.md](avatar/models/LICENSES.md)).
+
+## License
+
+MIT. Bring only VRM models whose license allows your use.

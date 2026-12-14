@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""Stanley server: avatar page <-> whisper <-> agent in tmux <-> phonon voice.
+
+  browser mic --POST /api/utterance--> whisper --> vault log --> tmux send-keys
+  agent finishes --Claude Code Stop hook--> /api/agent-done --> short line
+      --> phonon TTS --> SSE "speak" --> avatar plays audio, mouth follows it
+
+Stdlib only. Run via ./up.sh, or directly: python3 server.py
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import queue
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import live as live_mod
+import reading as reading_mod
+import stanley as S
+PANEL_FLAG = S.STATE_DIR / "panel"  # keep PANEL on across server restarts
+live_mod.panel_on = PANEL_FLAG.exists() and PANEL_FLAG.read_text().strip() == "1"
+
+ROOT = Path(__file__).resolve().parent
+AVATAR = ROOT / "avatar"
+PORT = int(os.environ.get("STANLEY_PORT", "7788"))
+WHISPER_PORT = int(os.environ.get("STANLEY_WHISPER_PORT", "8178"))
+TMUX_TARGET = os.environ.get("STANLEY_TMUX_TARGET", "stanley:agent")
+AGENT = os.environ.get("STANLEY_AGENT_KIND", "claude")  # claude | codex | other
+MAX_SPOKEN = 280
+
+clients: list[queue.Queue] = []
+clients_lock = threading.Lock()
+audio_cache: dict[str, bytes] = {}
+state = {"state": "idle", "last_sent": "", "sent_at": 0.0}
+
+
+def broadcast(event: dict) -> None:
+    if "state" in event:
+        state["state"] = event["state"]
+    if event.get("type") == "speak" and state.get("owner"):
+        event = {**event, "owner": state["owner"]}  # only the page you're using plays it
+    with clients_lock:
+        for q in list(clients):
+            q.put(event)
+
+
+# ----------------------------------------------------------- agent glue ----
+def tmux_send(text: str) -> bool:
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text or not shutil.which("tmux"):
+        return False
+    r = subprocess.run(["tmux", "send-keys", "-t", TMUX_TARGET, "-l", text], capture_output=True)
+    if r.returncode != 0:
+        broadcast({"type": "error", "text": f"tmux target {TMUX_TARGET} not found"})
+        return False
+    time.sleep(0.25)
+    subprocess.run(["tmux", "send-keys", "-t", TMUX_TARGET, "Enter"])
+    state["last_sent"], state["sent_at"] = text, time.time()
+    if AGENT != "claude":
+        threading.Thread(target=watch_pane, daemon=True).start()
+    return True
+
+
+def capture_pane() -> str:
+    r = subprocess.run(["tmux", "capture-pane", "-p", "-t", TMUX_TARGET, "-S", "-200"],
+                       capture_output=True, text=True)
+    return r.stdout
+
+
+def watch_pane() -> None:
+    """Fallback for agents without hooks: wait until the pane stops changing."""
+    before = capture_pane()
+    last, stable_since, start = before, time.time(), time.time()
+    while time.time() - start < 600:
+        time.sleep(1.0)
+        cur = capture_pane()
+        if cur != last:
+            last, stable_since = cur, time.time()
+        elif cur != before and time.time() - stable_since > 4:
+            new = cur[len(os.path.commonprefix([before, cur])):]
+            lines = [l.strip() for l in new.splitlines()
+                     if l.strip() and not re.match(r"^[›>│╭╰─▌]|^\W*$", l.strip())]
+            if lines:
+                agent_replied("\n".join(lines[-6:]))
+            return
+
+
+def last_assistant_text(payload: dict) -> str:
+    if payload.get("last_assistant_message"):
+        return str(payload["last_assistant_message"])
+    tp = payload.get("transcript_path")
+    if not tp or not Path(tp).exists():
+        return ""
+    texts: list[str] = []
+    for line in Path(tp).read_text(encoding="utf-8", errors="ignore").splitlines():
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        msg = e.get("message") or {}
+        if e.get("type") == "user" and isinstance(msg.get("content"), str):
+            texts = []  # new human turn
+        elif e.get("type") == "assistant":
+            for c in msg.get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "text":
+                    texts.append(c["text"])
+    return texts[-1] if texts else ""
+
+
+def spoken_line(reply: str) -> str:
+    """The short line Stanley says out loud. Long answers / code stay in the terminal."""
+    m = re.findall(r"^\s*🔊\s*(.+)$", reply, re.M)
+    if m:
+        line = m[-1]
+    else:
+        no_code = re.sub(r"```.*?```", " ", reply, flags=re.S)
+        paras = [p.strip() for p in re.split(r"\n\s*\n", no_code) if p.strip()]
+        line = paras[-1] if paras else ""
+        sents = re.split(r"(?<=[.!?。！？])\s*", line)
+        line = " ".join(sents[:2])
+    line = re.sub(r"[`*_#>\[\]|]", "", line)
+    line = re.sub(r"\s+", " ", line).strip()
+    return line[:MAX_SPOKEN]
+
+
+def say(line: str, log: bool = True, full: str | None = None) -> None:
+    if not line:
+        broadcast({"type": "status", "state": "idle"})
+        return
+    if log:
+        entry = line
+        if full and full.strip() != line:
+            quoted = "\n".join("> " + l for l in full.strip().splitlines())
+            entry += "\n\n> [!quote]- full reply\n" + quoted
+        S.append_entry(S.CFG["agent"], entry, source="tts")
+    try:
+        wav = S.tts_wav(line)
+    except Exception as e:
+        broadcast({"type": "error", "text": f"TTS failed: {e}"})
+        broadcast({"type": "agent", "text": line, "state": "idle"})
+        return
+    aid = cache_audio(wav)
+    broadcast({"type": "speak", "text": line, "audio": f"/api/audio/{aid}", "state": "speaking"})
+
+
+def cache_audio(wav: bytes) -> str:
+    aid = uuid.uuid4().hex[:12]
+    audio_cache[aid] = wav
+    while len(audio_cache) > 60:
+        audio_cache.pop(next(iter(audio_cache)))
+    return aid
+
+
+def agent_replied(reply: str) -> None:
+    say(spoken_line(reply), full=reply)
+
+
+# --------------------------------------------------------------- audio -----
+def handle_utterance(raw: bytes, ctype: str, live: bool = False, note: bool = False) -> dict:
+    when = dt.datetime.now()
+    broadcast({"type": "status", "state": "thinking", "text": "transcribing…"})
+    with tempfile.TemporaryDirectory() as td:
+        src = Path(td) / ("in.webm" if "webm" in ctype else "in.audio")
+        src.write_bytes(raw)
+        wav = Path(td) / "in.wav"
+        S.to_wav16k(src, wav)
+        secs = S.speech_seconds(wav)
+        text = S.transcribe(wav) if secs >= 0.4 else ""
+        if not text:
+            broadcast({"type": "status", "state": "idle", "text": "(nothing heard)"})
+            return {"text": ""}
+        logged_at = dt.datetime.now()  # log in arrival order so turns never appear out of order
+        if note:
+            S.append_thought(text, logged_at)
+            spoken_note(text, logged_at)
+        else:
+            S.append_entry(S.CFG["user"], text, None, logged_at, source="voice")
+        S.after_heard(wav, text, when)
+    if note:  # notes mode: just capture, no reply
+        broadcast({"type": "user", "text": text, "state": "listening", "note": True})
+        return {"text": text}
+    broadcast({"type": "user", "text": text, "state": "thinking", "live": live})
+    if live:
+        live_mod.last_secs = secs
+        threading.Thread(target=live_mod.respond, args=(text, broadcast, cache_audio), daemon=True).start()
+        return {"text": text}
+    if not tmux_send(text):
+        broadcast({"type": "status", "state": "idle"})
+    return {"text": text}
+
+
+def import_reading(title: str, source: str) -> None:
+    try:
+        n = reading_mod.import_text(title, source)
+        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(), "text": f"（原文已导入，{n} 字）"})
+    except Exception as e:
+        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(), "error": f"原文没导入：{e}"})
+
+
+def spoken_note(text: str, when) -> None:
+    """Notes mode, spoken: pick out your own remarks (not the report read aloud) in the background."""
+    title = S.reading().get("title")
+    if not title:
+        return
+    def run():
+        n = reading_mod.log_spoken(text, when, title)
+        broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(),
+                   **({"text": f"（记下 {n} 条你自己的看法）"} if n else {})})
+    threading.Thread(target=run, daemon=True).start()
+
+
+def topic_day(raw_path: str):
+    import datetime as dt
+    q = urllib.parse.parse_qs(raw_path.split("?", 1)[1] if "?" in raw_path else "")
+    try:
+        return dt.date.fromisoformat(q["date"][0])
+    except Exception:
+        return dt.date.today()
+
+
+def topics_view(p: dict) -> dict:
+    """The day's topics for the page, with Obsidian links once they are written."""
+    if not p:
+        return {}
+    out = {k: p.get(k) for k in ("date", "topics", "skip", "applied")}
+    out["entries"] = {e["n"]: {"time": e["time"], "text": e["text"]} for e in p.get("entries", [])}
+    if p.get("index"):
+        out["index"] = obsidian_url(Path(p["index"]))
+    for t in out["topics"] or []:
+        f = reading_mod.spoken_file(t["title"])
+        t["obsidian"] = obsidian_url(f) if p.get("applied") and f.exists() else None
+        t["report"] = f.read_text(encoding="utf-8").split("\n---\n", 1)[-1].strip() if t["obsidian"] else None
+        t["onepager"] = reading_mod.onepager_file(t["title"]).exists()
+    return out
+
+
+def obsidian_url(f: Path) -> str:
+    vault = S.VAULT.parent
+    rel = f.relative_to(vault).with_suffix("")
+    return "obsidian://open?vault=" + urllib.parse.quote(vault.name) + "&file=" + urllib.parse.quote(str(rel))
+
+
+def start_kokoro() -> subprocess.Popen | None:
+    """Kokoro Chinese TTS sidecar, if scripts/get-kokoro.sh was run. Reuses one already running."""
+    py = Path(__file__).resolve().parent / ".venv-kokoro" / "bin" / "python"
+    if S.kokoro_up() or not py.exists():
+        return None
+    log = open(tempfile.gettempdir() + "/stanley-kokoro.log", "w")
+    p = subprocess.Popen([str(py), str(Path(__file__).resolve().parent / "scripts" / "kokoro_server.py")],
+                         stdout=log, stderr=log)
+
+    def wait():  # in the background: the server is usable (with macOS voices) while it loads
+        for _ in range(120):
+            if p.poll() is not None:
+                print("kokoro did not start; see stanley-kokoro.log")
+                return
+            S._kokoro_seen = (0.0, False)
+            if S.kokoro_up():
+                print("kokoro ready (Chinese voices)")
+                return
+            time.sleep(0.5)
+    threading.Thread(target=wait, daemon=True).start()
+    return p
+
+
+def start_whisper_server() -> subprocess.Popen | None:
+    binp = Path(S.CFG["whisper_bin"]).with_name("whisper-server")
+    if not binp.exists():
+        return None
+    cmd = [str(binp), "-m", S.CFG["whisper_model"], "--host", "127.0.0.1",
+           "--port", str(WHISPER_PORT), "-l", S.CFG["language"],
+           "-bs", "5", "-bo", "5"]  # beam search: a bit slower, more accurate
+    if Path(S.CFG["vad_model"]).exists():  # silero VAD: skip non-speech before decoding
+        cmd += ["--vad", "-vm", S.CFG["vad_model"]]
+    log = open(tempfile.gettempdir() + "/stanley-whisper.log", "w")
+    p = subprocess.Popen(cmd, stdout=log, stderr=log)
+    url = f"http://127.0.0.1:{WHISPER_PORT}/inference"
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{WHISPER_PORT}/", timeout=1)
+            os.environ["STANLEY_WHISPER_URL"] = url
+            print(f"whisper-server ready on :{WHISPER_PORT}")
+            return p
+        except Exception:
+            if p.poll() is not None:
+                break
+            time.sleep(0.5)
+    print("whisper-server did not start; using whisper-cli")
+    return p
+
+
+# ---------------------------------------------------------------- http -----
+class H(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _body(self) -> bytes:
+        return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/api/events":
+            return self._sse()
+        if path.startswith("/api/audio/"):
+            wav = audio_cache.get(path.rsplit("/", 1)[-1])
+            if not wav:
+                return self._json({"error": "gone"}, 404)
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/wav")
+            self.send_header("Content-Length", str(len(wav)))
+            self.end_headers()
+            self.wfile.write(wav)
+            return
+        if path == "/api/lang":
+            return self._json({"lang": S.reply_lang()})
+        if path == "/api/topics":
+            import topics
+            return self._json(topics_view(topics.load(topic_day(self.path))))
+        if path == "/api/pitch":
+            import pitch
+            return self._json(pitch.public())
+        if path == "/api/usage":
+            import usage
+            return self._json(usage.summary())
+        if path == "/api/personas":
+            import panel
+            return self._json({"on": live_mod.panel_on, "personas": panel.public(), "all": panel.roster()})
+        if path == "/api/models":
+            return self._json(sorted(f.name for f in (AVATAR / "models").glob("*.vrm")))
+        if path == "/api/state":
+            return self._json({**state, "target": TMUX_TARGET, "agent": AGENT, "practice": S.practice_on(),
+                               "reading": S.reading(), "reading_status": reading_mod.status()})
+        f = (AVATAR / (path.lstrip("/") or "index.html")).resolve()
+        if not str(f).startswith(str(AVATAR)) or not f.is_file():
+            return self._json({"error": "not found"}, 404)
+        ctype = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+                 ".vrm": "model/gltf-binary"}.get(f.suffix, "application/octet-stream")
+        b = f.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound
+            state["owner"] = self.headers["X-Stanley-Client"]
+        try:
+            if path == "/api/utterance":  # push-to-talk: goes to the panel when it's on
+                return self._json(handle_utterance(self._body(), self.headers.get("Content-Type", ""),
+                                                   live=live_mod.panel_on))
+            if path == "/api/live":
+                return self._json(handle_utterance(self._body(), self.headers.get("Content-Type", ""), live=True))
+            if path == "/api/personas":  # pick who sits at the table
+                import panel
+                data = json.loads(self._body() or b"{}")
+                panel.set_active(str(data.get("name", "")), bool(data.get("active")))
+                return self._json({"on": live_mod.panel_on, "personas": panel.public(), "all": panel.roster()})
+            if path == "/api/panel":
+                data = json.loads(self._body() or b"{}")
+                live_mod.panel_on = bool(data.get("on"))
+                PANEL_FLAG.parent.mkdir(exist_ok=True); PANEL_FLAG.write_text("1" if live_mod.panel_on else "0")
+                import panel
+                return self._json({"on": live_mod.panel_on, "personas": panel.public()})
+            if path == "/api/note":
+                return self._json(handle_utterance(self._body(), self.headers.get("Content-Type", ""), note=True))
+            if path == "/api/reading":
+                data = json.loads(self._body() or b"{}")
+                old = S.reading()
+                f = S.set_reading(data.get("title", ""), data.get("source", ""), data.get("keywords", ""))
+                r = S.reading()
+                if data.get("fresh") and r.get("title"):  # 新报告: mark where it starts, for 整理今天
+                    S.append_entry(S.CFG["agent"], f"📖 开始读《{r['title']}》", None, source="text")
+                if r.get("title") and r.get("source") and (r != old or not reading_mod.status().get("chars")):
+                    threading.Thread(target=import_reading, args=(r["title"], r["source"]), daemon=True).start()
+                return self._json({"reading": r, "status": reading_mod.status(), "note": str(f) if f else None})
+            if path == "/api/reading/upload":  # a PDF / document dropped on the page
+                name = urllib.parse.unquote(self.headers.get("X-Filename", "report.pdf"))
+                r = S.reading()
+                title = r.get("title") or Path(name).stem
+                src = reading_mod.save_upload(title, name, self._body())
+                S.set_reading(title, str(src), r.get("keywords", ""))
+                threading.Thread(target=import_reading, args=(title, str(src)), daemon=True).start()
+                return self._json({"reading": S.reading(), "status": reading_mod.status()})
+            if path == "/api/reading/discuss":  # 智库补充: the panel builds on your latest judgments
+                text = reading_mod.discuss_prompt()
+                live_mod.panel_on = True
+                def run():
+                    live_mod.respond(text, broadcast, cache_audio)
+                    reading_mod.log_panel(live_mod.last_round)
+                    broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status()})
+                threading.Thread(target=run, daemon=True).start()
+                return self._json({"ok": True})
+            if path == "/api/topics/propose":  # 整理今天: split the day into topics (nothing written yet)
+                import topics
+                return self._json(topics_view(topics.propose(topic_day(self.path))))
+            if path == "/api/topics/apply":  # write the topic notes + the day's index
+                import topics
+                data = json.loads(self._body() or b"{}")
+                day = topic_day(self.path)
+                def run():
+                    try:
+                        broadcast({"type": "topics", **topics_view(topics.apply(day, data.get("topics", []))), "state": "idle"})
+                    except Exception as e:
+                        broadcast({"type": "error", "text": f"整理没完成：{e}", "state": "idle"})
+                broadcast({"type": "status", "state": "thinking", "text": "（正在按话题整理…）"})
+                threading.Thread(target=run, daemon=True).start()
+                return self._json({"ok": True})
+            if path == "/api/pitch/start":  # 练习: a role opens, you pitch
+                import pitch
+                data = json.loads(self._body() or b"{}")
+                live_mod.panel_on = False
+                role, line = pitch.start(str(data.get("scenario", "boss")))
+                my = live_mod._bump()
+                def run():
+                    S.append_entry(f"练习·{role['label']}", line, source="tts")
+                    if live_mod.speak_as(role, line, my, broadcast, cache_audio):
+                        broadcast({"type": "live-done", "gen": my})
+                threading.Thread(target=run, daemon=True).start()
+                return self._json(pitch.public())
+            if path == "/api/pitch/end":  # 结束并点评
+                import pitch
+                data = json.loads(self._body() or b"{}")
+                live_mod._bump()
+                if data.get("cancel"):
+                    pitch.cancel()
+                    return self._json(pitch.public())
+                def run():
+                    try:
+                        f, text, stats = pitch.finish()
+                        broadcast({"type": "onepager", "kind": "coach", "title": "练习反馈", "path": f,
+                                   "obsidian": obsidian_url(Path(f)), "text": text, "state": "idle"})
+                    except Exception as e:
+                        broadcast({"type": "error", "text": f"点评没生成：{e}", "state": "idle"})
+                broadcast({"type": "status", "state": "thinking", "text": "（正在写点评…）"})
+                threading.Thread(target=run, daemon=True).start()
+                return self._json({"ok": True})
+            if path == "/api/reading/finish":  # 读完了: write the one-pager
+                def run():
+                    try:
+                        f, text = reading_mod.finish()
+                        broadcast({"type": "onepager", "title": S.reading().get("title"), "path": str(f),
+                                   "obsidian": obsidian_url(f), "text": text, "state": "idle"})
+                    except Exception as e:
+                        broadcast({"type": "error", "text": f"一页纸没生成：{e}", "state": "idle"})
+                broadcast({"type": "status", "state": "thinking", "text": "（正在写一页纸…）"})
+                threading.Thread(target=run, daemon=True).start()
+                return self._json({"ok": True})
+            if path == "/api/live/interrupt":
+                data = json.loads(self._body() or b"{}")
+                live_mod.interrupt(data.get("played"))
+                return self._json({"ok": True})
+            data = json.loads(self._body() or b"{}")
+            if path == "/api/text":  # typed into the avatar page; "to" follows the page's mode
+                text, to = data.get("text", "").strip(), data.get("to", "agent")
+                if not text:
+                    return self._json({"sent": False})
+                if to == "note":
+                    S.append_thought(text, dt.datetime.now(), typed=True)
+                    broadcast({"type": "user", "text": text, "state": "listening", "note": True})
+                    return self._json({"sent": True})
+                S.append_entry(S.CFG["user"], text)
+                broadcast({"type": "user", "text": text, "state": "thinking", "live": to == "live"})
+                if to == "live":
+                    threading.Thread(target=live_mod.respond, args=(text, broadcast, cache_audio), daemon=True).start()
+                    return self._json({"sent": True})
+                return self._json({"sent": tmux_send(text)})
+            if path == "/api/prompt":  # Claude Code UserPromptSubmit hook
+                p = data.get("prompt", "").strip()
+                recent = time.time() - state["sent_at"] < 30
+                if p and not (recent and re.sub(r"\s+", " ", p) == state["last_sent"]):
+                    S.append_entry(S.CFG["user"], p)  # typed directly in the terminal
+                    broadcast({"type": "user", "text": p, "state": "thinking"})
+                else:
+                    broadcast({"type": "status", "state": "thinking"})
+                # the hook prints this: Claude Code adds additionalContext to the prompt
+                rule = S.lang_rule("Your 🔊 spoken line (and your reply)")
+                return self._json({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                                          "additionalContext": rule}} if rule else {})
+            if path == "/api/agent-done":  # Claude Code Stop hook
+                reply = last_assistant_text(data)
+                threading.Thread(target=agent_replied, args=(reply,), daemon=True).start()
+                return self._json({"ok": True})
+            if path == "/api/voice":
+                S.set_voice_pref(data.get("en"), data.get("zh"))
+                return self._json({"ok": True})
+            if path == "/api/say":
+                threading.Thread(target=say, args=(data.get("text", ""), data.get("log", True)), daemon=True).start()
+                return self._json({"ok": True})
+            if path == "/api/lang":
+                v = S.set_reply_lang(str(data.get("lang", "auto")))
+                broadcast({"type": "lang", "lang": v})
+                return self._json({"lang": v})
+            if path == "/api/practice":
+                S.set_practice(bool(data.get("on")))
+                broadcast({"type": "practice", "on": S.practice_on()})
+                return self._json({"practice": S.practice_on()})
+            if path == "/api/state":
+                broadcast({"type": "status", "state": data.get("state", "idle")})
+                return self._json({"ok": True})
+        except Exception as e:
+            broadcast({"type": "error", "text": str(e)[:300], "state": "idle"})
+            return self._json({"error": str(e)}, 500)
+        self._json({"error": "not found"}, 404)
+
+    def _sse(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        q: queue.Queue = queue.Queue()
+        with clients_lock:
+            clients.append(q)
+        try:
+            self.wfile.write(f"data: {json.dumps({'type': 'hello', **state})}\n\n".encode())
+            self.wfile.flush()
+            while True:
+                try:
+                    ev = q.get(timeout=15)
+                    self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode())
+                except queue.Empty:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            with clients_lock:
+                clients.remove(q)
+
+
+def main() -> None:
+    S.ensure_scaffold()
+    ws = None if os.environ.get("STANLEY_WHISPER_URL") else start_whisper_server()
+    ko = start_kokoro()
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    print(f"Stanley → http://localhost:{PORT}  (agent: {AGENT} @ tmux {TMUX_TARGET})")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for p in (ws, ko):
+            if p:
+                p.terminate()
+
+
+if __name__ == "__main__":
+    main()

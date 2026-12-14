@@ -1,0 +1,11 @@
+__pycache__/
+.DS_Store
+recordings/
+.state/
+avatar/models/*.vrm
+.models/
+.venv-kokoro/
+.venv*/
+*.m4a
+*.wav
+.env
