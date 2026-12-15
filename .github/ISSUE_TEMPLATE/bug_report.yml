@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in Stanley does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Stanley version
+      placeholder: 0.1.0 (from the dmg, get.sh or git commit)
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS
+      placeholder: MacBook Air M2, macOS 15.2
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options:
+        - Claude Code
+        - Codex
+        - Not relevant
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Last lines of the server window (tmux attach -t stanley, then window server). Remove anything private from your notes.
+      render: text

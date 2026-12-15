@@ -16,6 +16,12 @@
 **[How it works](#-how-it-works)** ·
 **[Guide](docs/GUIDE.md)**
 
+<br><br>
+
+<img src="docs/ui/demo.gif" width="100%" alt="Demo: say a take while reading a report, ask the character a question, get a one-pager saved to Obsidian">
+
+<sub>Read a report → say your take → ask a question out loud → <b>Done reading</b> writes the one-pager into Obsidian.</sub>
+
 </div>
 
 <br>
@@ -189,6 +195,10 @@ note types and line grammar, persona packs, and plugin hooks. See
 [Ollama phonon](https://ollama.com/library/phonon) ·
 [qmd](https://github.com/tobi/qmd) ·
 sample characters by VRoid Project / pixiv / VirtualCast (see [avatar/models/LICENSES.md](avatar/models/LICENSES.md)).
+
+## Contributing
+
+Bug reports, fixes, characters and plugins are all welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) or a [good first issue](https://github.com/Anthony-Zou/stanley/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ## License
 

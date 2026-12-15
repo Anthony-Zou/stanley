@@ -1,0 +1,22 @@
+name: Feature request
+description: An idea that would make Stanley more useful
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation you are in, not the solution. What were you reading or working on, and where did Stanley get in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: help
+    attributes:
+      label: What would help
+      description: Any idea of what could make this easier.
+  - type: checkboxes
+    id: plugins
+    attributes:
+      label: Plugin hooks
+      options:
+        - label: I checked the plugin hooks (docs/spec/v0.1/plugins.md) and this needs a change in Stanley itself
