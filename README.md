@@ -11,6 +11,7 @@
 
 **[Download](https://github.com/Anthony-Zou/stanley/releases/latest)** ·
 **[Get started](#-get-started)** ·
+**[Bring your own character, voice & AI](#-bring-your-own-character-voice-and-ai)** ·
 **[Whitepaper](docs/WHITEPAPER.md)** ·
 **[Guide](docs/GUIDE.md)**
 
@@ -21,6 +22,8 @@
 **Stanley is a voice thinking partner for people who read to decide.** Read a report out loud,
 say your takes as you go, and Stanley turns them into a one-page brief in your own Obsidian vault,
 with *your* judgment kept apart from what the source said.
+
+**Every part is yours to swap:** your own 3D character, your own voice, and your own AI.
 
 <div align="center">
 <img src="docs/ui/demo.gif" width="100%" alt="Demo: say a take while reading a report, ask your twin a question, get a one-pager saved to Obsidian">
@@ -34,11 +37,29 @@ with *your* judgment kept apart from what the source said.
 | **A one-pager from every read** | Your takes are tagged, unverified claims are flagged, and the brief writes itself when you're done. |
 | **A panel when you're stuck** | Policy, Capital, Academia, Worker and Student build on each other's view of your question. Add your own. |
 | **Ready to present** | Pitch it to a simulated boss, client, interviewer or investor, then get a coaching card. |
-| **Swap any part** | Your own VRM character, any voice per language, and the AI underneath: Claude, a local model through Ollama, any OpenAI-compatible API, or your own program. [How](docs/PLUGINS.md) |
 | **Notes you own** | Plain markdown in your vault. Voice and memory run on your Mac. No lock-in. |
 
 Built for analysts, consultants, founders, strategy teams and students: anyone whose job is to read,
 judge and present. English, Chinese, or both in one sentence.
+
+## 🧩 Bring your own character, voice and AI
+
+Stanley is not one fixed character. Plug in your own, each in one step:
+
+| 🧍 Character | 🎙 Voice | 🧠 AI |
+|---|---|---|
+| **Drop any `.vrm` file on the page.** Make one in [VRoid Studio](https://vroid.com/en/studio) or download one from [VRoid Hub](https://hub.vroid.com); it stays in your character list. | **Pick a voice per language,** or chain several: `openai:nova\|Spencer`. Built in: phonon, Kokoro, macOS voices. | **Claude by default.** Or a local model through Ollama, any OpenAI-compatible API (OpenAI, OpenRouter, LM Studio, vLLM), or your own program. |
+
+```bash
+# .env next to up.sh
+STANLEY_BRAIN=ollama:qwen3:8b                 # replies never leave your Mac
+STANLEY_BRAIN_PANEL=claude:claude-sonnet-5-5  # a different AI for the panel
+STANLEY_TTS_VOICE="openai:nova|default"       # your voice, with a fallback
+```
+
+Anything not built in can be a small program in any language (`cmd:my-voice`, `cmd:my-brain`).
+Shared persona packs can choose a character and voice but can never add a server, a key or a program:
+those come only from your own `.env`. Full guide: **[docs/PLUGINS.md](docs/PLUGINS.md)**.
 
 <p align="center">
   <img src="docs/ui/panel.jpg" alt="A panel of 3D characters discussing a question" width="100%">
