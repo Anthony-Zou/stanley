@@ -13,7 +13,7 @@ Source: [https://example.com/agentic-payments-2026.pdf](https://example.com/agen
 
 - **2026-12-14 08:24** · My take: For our team, an agent-spend view in the banking app is a small thing we could prototype. ([[2026-12-14]])
 - **2026-12-14 08:36** · Panel · Policy: Regulators will ask who is liable before they ask how it works.
-- **2026-12-14 08:36** · Panel · Capital: Watch who issues agent tokens first; that network sets the rules.
+- **2026-12-14 08:36** · Panel · Capital: I think disputes will be the hard part, not checkout.
 
 - **2026-12-14 08:21** · My take: I think disputes will be the hard part, not checkout. ([[2026-12-14]])
 

@@ -92,7 +92,7 @@ def child() -> None:
     S.append_thought("Issuers need to show which agent spent what, and let the consumer revoke an agent in one tap.", now + dt.timedelta(minutes=2))
     S.append_thought("For our team, an agent-spend view in the banking app is a small thing we could prototype.", now + dt.timedelta(minutes=3), typed=True)
     R.log_panel([("Policy", "Regulators will ask who is liable before they ask how it works."),
-                 ("Capital", "Watch who issues agent tokens first; that network sets the rules.")])
+                 ("Capital", "I think disputes will be the hard part, not checkout.")])
     prop = T.propose(now.date())
     T.apply(now.date(), prop["topics"])
     R.finish()
@@ -124,6 +124,10 @@ class VaultFormat(unittest.TestCase):
                 h.write_text(f"#!/bin/sh\ncat > \"{log}/{e}.$$.json\"\n")
                 h.chmod(0o755)
             build(tmp / "vault", hooks)
+            note = (tmp / "vault/Reading/Agentic Payments in SEA.md").read_text(encoding="utf-8")
+            take = "I think disputes will be the hard part, not checkout."
+            self.assertIn(f"· Panel · Capital: {take}", note)
+            self.assertEqual(note.count(f"· My take: {take}"), 1)
             r = check_vault.check(tmp / "vault")
             self.assertEqual(r["errors"], [], "\n".join(r["errors"]))
             self.assertEqual(r["warnings"], [], "\n".join(r["warnings"]))
@@ -138,6 +142,23 @@ class VaultFormat(unittest.TestCase):
                 self.assertEqual(check_vault.validate(payload, schema), [], f.name)
                 seen.add(payload["event"])
             self.assertEqual(seen, set(EVENTS))
+
+    def test_duplicate_judgments_by_kind(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(REPO))
+        import stanley as S
+
+        when = dt.datetime(2026, 12, 14, 8, 21)
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp) / "Report.md"
+            note.write_text("- **2026-12-14 08:20** · 我的判断：Start small.\n"
+                            "- **2026-12-14 08:21** · My question: Try a pilot? ([[2026-12-14]])\n", encoding="utf-8")
+            with patch.object(S, "reading_note", return_value=note), patch.object(S, "emit") as emit:
+                self.assertFalse(S.add_judgment("Report", "START small!", when))
+                self.assertTrue(S.add_judgment("Report", "Try a pilot.", when))
+                self.assertFalse(S.add_judgment("Report", "Try a pilot!", when))
+                self.assertFalse(S.add_judgment("Report", "Try a pilot?", when, "My question"))
+                self.assertEqual(emit.call_count, 1)
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ MAX_CHARS = 400_000          # keep at most this much report text
 PROMPT_CHARS = 24_000        # report text sent with "Done reading"
 # Line grammar: docs/spec/v0.1/vault.md. The Chinese markers are what Stanley wrote before 0.1 went English
 # (我的判断 = My take, 智库·X = Panel · X); they are still read so older vaults keep working.
-JUDGMENT = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:My take: |我的判断：)(.+?)(?: \(\[\[[^\]]+\]\]\))?$", re.M)
+JUDGMENT = S.TAKE_LINE
 PANEL_LINE = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:Panel · |智库·)(\S+?)(?:: |：)(.+)$", re.M)
 DISCUSSED = re.compile(r"^<!-- discussed (\d{4}-\d\d-\d\d \d\d:\d\d) -->$", re.M)
 

@@ -251,6 +251,10 @@ def whisper_prompt() -> str:
 
 # --------------------------------------------------------------- reading ----
 READING = VAULT / "Reading"
+# Share the reader's line grammar, including legacy markers and the optional daily link.
+_JUDGMENT_LINE = r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:%s)(.+?)(?: \(\[\[[^\]]+\]\]\))?$"
+TAKE_LINE = re.compile(_JUDGMENT_LINE % "My take: |我的判断：", re.M)
+QUESTION_LINE = re.compile(_JUDGMENT_LINE % "My question: |我的问题：", re.M)
 
 
 def reading() -> dict:
@@ -309,12 +313,16 @@ def append_thought(text: str, when: dt.datetime, typed: bool = False) -> Path:
 
 
 def add_judgment(title: str, text: str, when: dt.datetime, kind: str = "My take") -> bool:
-    """One line in Reading/<title>.md; skipped if the same words are already there."""
+    """Skip words already present in a reader entry of the same kind."""
     f = reading_note(title)
-    have = re.sub(r"\W", "", f.read_text(encoding="utf-8").lower())
     text = text.strip()
-    if not text or re.sub(r"\W", "", text.lower()) in have:
+    words = re.sub(r"\W", "", text.lower())
+    if not words:
         return False
+    pattern = QUESTION_LINE if kind == "My question" else TAKE_LINE
+    for _, previous in pattern.findall(f.read_text(encoding="utf-8")):
+        if words in re.sub(r"\W", "", previous.lower()):
+            return False
     with open(f, "a", encoding="utf-8") as fh:
         fh.write(f"\n- **{when.strftime('%Y-%m-%d %H:%M')}** · {kind}: {text} ([[{day_str(when.date())}]])\n")
     emit("take.added", note=str(f), title=title, kind=kind, text=text, at=when.strftime("%Y-%m-%d %H:%M"))

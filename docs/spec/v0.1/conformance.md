@@ -20,8 +20,8 @@ hook event fires with a valid payload.
 2. **Title length differs between steps.** *Sort my day* cuts topic titles to 60 characters, file names
    allow 120. A long title typed by hand and the same report found by *Sort my day* can end up as two
    reading notes.
-3. **Duplicate check is too broad.** A new take is skipped if its words appear anywhere in the note,
-   including inside a panel line.
+3. **Duplicate check (fixed).** Stanley checks a new take against earlier takes and a new question
+   against earlier questions. A panel line can repeat the reader's words without hiding their take.
 4. **Persona frontmatter is parsed line by line.** YAML lists or multi-line values are silently
    ignored. v0.1 makes this a rule (flat frontmatter); a later version may use a real YAML parser.
 5. **Practice roles are hard-coded.** Boss / client / interviewer / investor live in `pitch.py`, not in
