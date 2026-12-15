@@ -18,9 +18,11 @@ from __future__ import annotations
 import datetime as dt
 import html
 import re
+import shutil
 import subprocess
 import tempfile
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -38,10 +40,21 @@ DISCUSSED = re.compile(r"^<!-- discussed (\d{4}-\d\d-\d\d \d\d:\d\d) -->$", re.M
 
 # ------------------------------------------------------------------ import ----
 def _pdf_text(path: Path) -> str:
+    if not shutil.which("pdftotext"):
+        raise RuntimeError("pdftotext is missing: install poppler (Mac: brew install poppler; "
+                           "Windows: winget install oschwartz10612.Poppler)")
     r = subprocess.run(["pdftotext", "-layout", "-enc", "UTF-8", str(path), "-"], capture_output=True, timeout=120)
     if r.returncode != 0:
         raise RuntimeError("pdftotext failed: " + r.stderr.decode(errors="ignore")[-200:])
     return r.stdout.decode("utf-8", errors="ignore")
+
+
+def _docx_text(path: Path) -> str:
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8", errors="ignore")
+    xml = re.sub(r"</w:p>", "\n", xml)
+    xml = re.sub(r"<w:tab/>", "\t", xml)
+    return html.unescape(re.sub(r"<[^>]+>", "", xml))
 
 
 def _html_text(raw: str) -> str:
@@ -65,9 +78,10 @@ def extract(source: str) -> str:
         with urllib.request.urlopen(req, timeout=60) as r:
             data, ctype = r.read(), r.headers.get("Content-Type", "")
         if "pdf" in ctype or data[:5] == b"%PDF-":
-            with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
-                f.write(data); f.flush()
-                return _tidy(_pdf_text(Path(f.name)))
+            with tempfile.TemporaryDirectory() as td:  # (Windows can't reopen a NamedTemporaryFile)
+                f = Path(td) / "report.pdf"
+                f.write_bytes(data)
+                return _tidy(_pdf_text(f))
         charset = re.search(r"charset=([\w-]+)", ctype)
         return _tidy(_html_text(data.decode(charset.group(1) if charset else "utf-8", errors="ignore")))
     p = Path(src).expanduser()
@@ -78,7 +92,11 @@ def extract(source: str) -> str:
         return _tidy(_pdf_text(p))
     if suf in (".html", ".htm"):
         return _tidy(_html_text(p.read_text(errors="ignore")))
+    if suf == ".docx" and not shutil.which("textutil"):  # Windows / Linux: read the Word XML directly
+        return _tidy(_docx_text(p))
     if suf in (".docx", ".doc", ".rtf", ".pages", ".odt"):
+        if not shutil.which("textutil"):
+            raise RuntimeError(f"{suf} files can be read on a Mac only; save it as .docx or PDF")
         r = subprocess.run(["textutil", "-convert", "txt", "-stdout", str(p)], capture_output=True, timeout=120)
         return _tidy(r.stdout.decode("utf-8", errors="ignore"))
     return _tidy(p.read_text(errors="ignore"))

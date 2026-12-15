@@ -31,6 +31,8 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
+import compat
+
 ADAPTERS_DIR = Path(os.environ.get("STANLEY_ADAPTERS_DIR",
                                    str(Path.home() / ".config/stanley/adapters")))
 OPENAI_BASE = os.environ.get("STANLEY_OPENAI_BASE", "https://api.openai.com/v1").rstrip("/")
@@ -72,7 +74,7 @@ def resolve_cmd(name: str) -> Path:
     if not _NAME.match(name or ""):
         raise AdapterError(f"cmd adapter name {name!r}: use a bare file name from {ADAPTERS_DIR}")
     p = ADAPTERS_DIR / name
-    if not p.is_file() or not os.access(p, os.X_OK):
+    if not compat.is_runnable(p):
         raise AdapterError(f"no executable adapter {p}")
     return p
 
@@ -134,7 +136,7 @@ def openai_stream(model: str, system: str, prompt: str, usage: dict, cancelled=l
 def cmd_stream(name: str, system: str, prompt: str, kind: str, cancelled=lambda: False):
     """Your own brain: JSON {"system","prompt","kind"} on stdin, the reply as text on stdout
     (streamed: whatever it prints is spoken as soon as a sentence is complete)."""
-    p = subprocess.Popen([str(resolve_cmd(name))], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    p = subprocess.Popen(compat.script_argv(resolve_cmd(name)), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, cwd=str(ADAPTERS_DIR), start_new_session=True,
                          env={**os.environ, "STANLEY_ADAPTER": "brain"})
     try:
@@ -181,7 +183,7 @@ def openai_tts(text: str, voice: str) -> bytes:
 
 def cmd_tts(name: str, text: str, voice: str, lang: str) -> bytes:
     """Your own voice: JSON {"text","voice","lang"} on stdin, WAV bytes on stdout."""
-    r = subprocess.run([str(resolve_cmd(name))], input=json.dumps(
+    r = subprocess.run(compat.script_argv(resolve_cmd(name)), input=json.dumps(
         {"text": text, "voice": voice, "lang": lang}, ensure_ascii=False).encode(),
         capture_output=True, timeout=120, cwd=str(ADAPTERS_DIR),
         env={**os.environ, "STANLEY_ADAPTER": "voice"})
@@ -206,6 +208,6 @@ def voice_chain(spec: str | None, zh: bool, defaults: list[str]) -> list[tuple[s
 def list_adapters() -> list[str]:
     try:
         return sorted(p.name for p in ADAPTERS_DIR.iterdir()
-                      if p.is_file() and os.access(p, os.X_OK) and _NAME.match(p.name))
+                      if compat.is_runnable(p) and _NAME.match(p.name))
     except OSError:
         return []

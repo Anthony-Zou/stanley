@@ -30,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import access_log
+import compat
 import phone_switch
 import live as live_mod
 import reading as reading_mod
@@ -204,7 +205,7 @@ def obsidian_url(f: Path) -> str:
 
 def start_kokoro() -> subprocess.Popen | None:
     """Kokoro Chinese TTS sidecar, if scripts/get-kokoro.sh was run. Reuses one already running."""
-    py = Path(__file__).resolve().parent / ".venv-kokoro" / "bin" / "python"
+    py = compat.venv_python(Path(__file__).resolve().parent / ".venv-kokoro")
     if S.kokoro_up() or not py.exists():
         return None
     log = open(tempfile.gettempdir() + "/stanley-kokoro.log", "w")
@@ -226,14 +227,14 @@ def start_kokoro() -> subprocess.Popen | None:
 
 
 def start_whisper_server() -> subprocess.Popen | None:
-    binp = Path(S.CFG["whisper_bin"]).with_name("whisper-server")
+    binp = Path(S.CFG["whisper_bin"]).with_name(compat.exe_name("whisper-server"))
     if not binp.exists():
         return None
-    cmd = [str(binp), "-m", S.CFG["whisper_model"], "--host", "127.0.0.1",
+    cmd = [str(binp), "-m", compat.native_path(S.CFG["whisper_model"]), "--host", "127.0.0.1",
            "--port", str(WHISPER_PORT), "-l", S.CFG["language"],
            "-bs", "5", "-bo", "5"]  # beam search: a bit slower, more accurate
     if Path(S.CFG["vad_model"]).exists():  # silero VAD: skip non-speech before decoding
-        cmd += ["--vad", "-vm", S.CFG["vad_model"]]
+        cmd += ["--vad", "-vm", compat.native_path(S.CFG["vad_model"])]
     log = open(tempfile.gettempdir() + "/stanley-whisper.log", "w")
     p = subprocess.Popen(cmd, stdout=log, stderr=log)
     url = f"http://127.0.0.1:{WHISPER_PORT}/inference"
@@ -682,7 +683,7 @@ class H(BaseHTTPRequestHandler):
                 except queue.Empty:
                     self.wfile.write(b": ping\n\n")
                 self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
         finally:
             with clients_lock:
@@ -712,4 +713,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    compat.ensure_utf8()
     main()

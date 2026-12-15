@@ -1,0 +1,6 @@
+# Windows batch files need CRLF; shell scripts must keep LF (also when checked out on Windows)
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+*.command text eol=lf

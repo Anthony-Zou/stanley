@@ -13,6 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import compat
 import stanley as S
 
 # $ per million tokens: (input, output). Cache write = 1.25x input (5 min) / 2x (1 h), read = 0.1x.
@@ -29,7 +30,7 @@ def plan() -> str:
     global _plan
     if _plan is None:
         try:
-            st = json.loads(subprocess.run(["claude", "auth", "status"], capture_output=True, text=True, timeout=15).stdout)
+            st = json.loads(subprocess.run([*compat.tool("claude"), "auth", "status"], capture_output=True, text=True, timeout=15).stdout)
             _plan = st.get("subscriptionType") or ("api" if st.get("authMethod") != "claude.ai" else "subscription")
         except Exception:
             _plan = "unknown"
