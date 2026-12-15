@@ -34,6 +34,7 @@ with *your* judgment kept apart from what the source said.
 | **A one-pager from every read** | Your takes are tagged, unverified claims are flagged, and the brief writes itself when you're done. |
 | **A panel when you're stuck** | Policy, Capital, Academia, Worker and Student build on each other's view of your question. Add your own. |
 | **Ready to present** | Pitch it to a simulated boss, client, interviewer or investor, then get a coaching card. |
+| **Swap any part** | Any VRM character, any voice per language, and the AI underneath (Claude today, local models next). Each character is one small persona file. |
 | **Notes you own** | Plain markdown in your vault. Voice and memory run on your Mac. No lock-in. |
 
 Built for analysts, consultants, founders, strategy teams and students: anyone whose job is to read,
@@ -80,7 +81,7 @@ Building from source, configuration and every mode: **[docs/GUIDE.md](docs/GUIDE
 | **Connect** | An opt-in public persona others can talk to | 🧭 planned |
 
 The reading loop is an **open format** ([docs/spec](docs/spec/README.md)): note types, persona packs
-and plugin hooks, so anyone can build on it. The business case is in the
+and plugin hooks, so anyone can build on it. How the face, voice, brain and memory fit together, and how to swap each one, is in the
 **[whitepaper](docs/WHITEPAPER.md)**.
 
 ## Contributing
