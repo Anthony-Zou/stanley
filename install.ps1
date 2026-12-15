@@ -14,6 +14,13 @@ function Ok($msg) { Write-Host "    [ok] $msg" -ForegroundColor Green }
 function Warn($msg) { Write-Host "    [!] $msg" -ForegroundColor Yellow }
 function Want($step) { -not ($Skip -contains $step) }
 function Has($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
+# A program run with its error output hidden. (In Windows PowerShell 5.1, redirected error output
+# of a program counts as an error, which 'Stop' would turn into a failed install.)
+function Quiet {
+    $ErrorActionPreference = 'Continue'
+    $cmd, $rest = $args
+    & $cmd @rest 2>$null
+}
 
 function Update-SessionPath {
     $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
@@ -58,13 +65,13 @@ function Find-Python {
     $cands = @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe", "$env:ProgramFiles\Python312\python.exe")
     foreach ($c in $cands) { if (Test-Path $c) { return $c } }
     if (Has 'py') {
-        $p = & py -3.12 -c "import sys; print(sys.executable)" 2>$null
+        $p = Quiet py -3.12 -c "import sys; print(sys.executable)"
         if ($LASTEXITCODE -eq 0 -and $p) { return $p.Trim() }
     }
     $py = Get-Command python -ErrorAction SilentlyContinue
     # the python.exe in WindowsApps is only a link to the Microsoft Store
     if ($py -and $py.Source -notmatch 'WindowsApps') {
-        & $py.Source -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" 2>$null
+        Quiet $py.Source -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" | Out-Null
         if ($LASTEXITCODE -eq 0) { return $py.Source }
     }
     return $null
@@ -128,8 +135,9 @@ $Gpu = [bool](Get-Command nvidia-smi -ErrorAction SilentlyContinue)
 if (Want 'whisper') {
     if (Test-Path (Join-Path $Tools 'whisper-cli.exe')) { Ok 'whisper.cpp' }
     else {
-        $rel = Invoke-RestMethod -Headers @{ 'User-Agent' = 'stanley-installer' } `
-            -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest'
+        $hdr = @{ 'User-Agent' = 'stanley-installer' }
+        if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $env:GITHUB_TOKEN" }   # CI: higher rate limit
+        $rel = Invoke-RestMethod -Headers $hdr -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest'
         $assets = @($rel.assets | Where-Object { $_.name -match 'x64\.zip$' })
         $asset = $null
         if ($Gpu) { $asset = $assets | Where-Object { $_.name -match 'cublas' } | Select-Object -Last 1 }
@@ -164,12 +172,12 @@ if (Want 'models') {
 Say "5/7 Voice (Ollama phonon) and 3D characters"
 if (Want 'voice') {
     if (Has 'ollama') {
-        & ollama list *> $null
+        Quiet ollama list | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Start-Process -WindowStyle Hidden -FilePath 'ollama' -ArgumentList 'serve'
-            for ($i = 0; $i -lt 30; $i++) { Start-Sleep 1; & ollama list *> $null; if ($LASTEXITCODE -eq 0) { break } }
+            for ($i = 0; $i -lt 30; $i++) { Start-Sleep 1; Quiet ollama list | Out-Null; if ($LASTEXITCODE -eq 0) { break } }
         }
-        if ((& ollama list 2>$null) -match '^phonon') { Ok 'phonon' } else { & ollama pull phonon | Out-Host }
+        if ((Quiet ollama list) -match '^phonon') { Ok 'phonon' } else { & ollama pull phonon | Out-Host }
     } else { Warn "Ollama is missing; Stanley speaks with Windows' own voices instead" }
 }
 if (Get-ChildItem -Path (Join-Path $Dir 'avatar\models') -Filter '*.vrm' -ErrorAction SilentlyContinue) { Ok 'characters' }
@@ -204,10 +212,10 @@ if (Has 'qmd') {
     # register the vault with qmd unless a collection already points at this folder
     $vaultFull = [IO.Path]::GetFullPath($Vault).TrimEnd('\')
     $names = @(); $has = $null
-    foreach ($line in (& qmd collection list 2>$null)) {
+    foreach ($line in (Quiet qmd collection list)) {
         if ($line -match '^(\S+) \(qmd://') {
             $c = $Matches[1]; $names += $c
-            $show = (& qmd collection show $c 2>$null) | Where-Object { $_ -match '^\s*Path:\s*(.+)$' } | Select-Object -First 1
+            $show = (Quiet qmd collection show $c) | Where-Object { $_ -match '^\s*Path:\s*(.+)$' } | Select-Object -First 1
             if ($show -and ($show -match '^\s*Path:\s*(.+)$')) {
                 $p = $Matches[1].Trim()
                 try { if ([IO.Path]::GetFullPath($p).TrimEnd('\') -ieq $vaultFull) { $has = $c } } catch { }
@@ -216,9 +224,9 @@ if (Has 'qmd') {
     }
     if (-not $has) {
         $name = 'vault'; if ($names -contains 'vault') { $name = 'stanley-vault' }
-        & qmd collection add $Vault --name $name *> $null
+        Quiet qmd collection add $Vault --name $name | Out-Null
     }
-    & qmd update *> $null
+    Quiet qmd update | Out-Null
     Ok 'qmd search over the vault'
 }
 

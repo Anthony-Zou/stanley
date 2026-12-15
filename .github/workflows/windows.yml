@@ -40,6 +40,8 @@ jobs:
       - name: install.ps1 (no winget tools, models, Ollama, Claude, Obsidian)
         shell: powershell
         run: .\install.ps1 -Skip tools,qmd,models,voice,claude,obsidian,shortcuts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: ffmpeg
         run: choco install ffmpeg -y --no-progress

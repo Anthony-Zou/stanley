@@ -60,8 +60,10 @@ if (-not (Test-Stanley)) {
         }
     }
     $title = 'Stanley server (close this window to stop Stanley)'
+    $stopping = Join-Path $Dir '.state\stopping'   # down.ps1 leaves it, so the window closes quietly
+    Remove-Item -Force $stopping -ErrorAction SilentlyContinue
     $inner = "`$host.UI.RawUI.WindowTitle = '$title'; & '$($py.Replace("'", "''"))' -X utf8 '$((Join-Path $Dir 'server.py').Replace("'", "''"))'; " +
-             "if (`$LASTEXITCODE) { Read-Host 'Stanley stopped with an error. Press Enter to close' }"
+             "if (`$LASTEXITCODE -and -not (Test-Path '$($stopping.Replace("'", "''"))')) { Read-Host 'Stanley stopped with an error. Press Enter to close' }"
     # -EncodedCommand: Windows PowerShell 5.1 does not quote Start-Process arguments that contain spaces
     $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
     Start-Process -FilePath 'powershell' -WorkingDirectory $Dir -WindowStyle Minimized `
