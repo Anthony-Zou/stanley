@@ -62,6 +62,8 @@ def child() -> None:
             return "\n".join(f"{i}|{labs.get(i, 'SOURCE')}" for i in range(1, n + 1))
         if kind == "topics" and "Output JSON only" in prompt:
             return json.dumps({"topics": [{"title": "Agentic Payments in SEA", "kind": "reading", "items": [1, 2], "summary": "Read the report on AI agents paying for things."}], "skip": []})
+        if kind == "topics" and os.environ.get("TEST_TRANSLATED_HEADINGS"):
+            return "### 摘要\n- A\n### 内容\n#### Detail\n- B\n### 待核实\n- C"
         if kind == "topics":
             return ("### Summary\n- AI agents start to buy on behalf of consumers.\n- Networks add agent tokens bound to one agent, merchant and limit.\n"
                     "### Report contents\n#### 1. Summary\n- Agent tokens: credentials bound to an agent, a merchant and a spending limit.\n"
@@ -112,6 +114,16 @@ def child() -> None:
 
 
 class VaultFormat(unittest.TestCase):
+    def test_translated_headings(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, TEST_TRANSLATED_HEADINGS="1"):
+            vault = Path(tmp) / "vault"
+            build(vault)
+            note = next((vault / "Reading").glob("*Spoken notes.md")).read_text(encoding="utf-8")
+            self.assertLess(note.index("#### Detail"), note.index("### My takes"))
+            self.assertLess(note.index("### My takes"), note.index("### 待核实"))
+
     def test_loop_writes_a_conforming_vault(self):
         sys.path.insert(0, str(REPO / "tools"))
         import check_vault

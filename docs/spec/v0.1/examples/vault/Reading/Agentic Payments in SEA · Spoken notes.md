@@ -17,6 +17,8 @@ report: "[[Agentic Payments in SEA]]"
 - Agent tokens: credentials bound to an agent, a merchant and a spending limit.
 #### 2. What changes for merchants
 - Lower cart abandonment, but new disputes about wrong purchases.
+#### 3. Limits on agent spending
+- The token limits spending for a single agent and merchant.
 ### My takes
 - "I think disputes will be the hard part, not checkout." (08:21)
 
