@@ -137,13 +137,24 @@ if (Want 'whisper') {
     else {
         $hdr = @{ 'User-Agent' = 'stanley-installer' }
         if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $env:GITHUB_TOKEN" }   # CI: higher rate limit
-        $rel = Invoke-RestMethod -Headers $hdr -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest'
-        $assets = @($rel.assets | Where-Object { $_.name -match 'x64\.zip$' })
-        $asset = $null
-        if ($Gpu) { $asset = $assets | Where-Object { $_.name -match 'cublas' } | Select-Object -Last 1 }
-        if (-not $asset) { $asset = $assets | Where-Object { $_.name -eq 'whisper-bin-x64.zip' } | Select-Object -First 1 }
-        if (-not $asset) { $asset = $assets | Where-Object { $_.name -notmatch 'cublas|cuda|blas|vulkan' } | Select-Object -First 1 }
-        if (-not $asset) { throw "no Windows build in whisper.cpp release $($rel.tag_name)" }
+        # the newest release that has a Windows x64 build (not every release ships one)
+        $rels = Invoke-RestMethod -Headers $hdr -Uri 'https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=15'
+        $rel = $null; $asset = $null; $seen = @()
+        foreach ($r in $rels) {
+            if ($r.draft -or $r.prerelease) { continue }
+            $seen += "$($r.tag_name): " + (($r.assets | ForEach-Object { $_.name }) -join ', ')
+            $win = @($r.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -match '(?i)x64|win' -and
+                                               $_.name -notmatch '(?i)arm64|aarch64|mac|osx|darwin|ios|linux|xcframework|android|jar' })
+            if (-not $win) { continue }
+            if ($Gpu) { $asset = $win | Where-Object { $_.name -match '(?i)cublas|cuda' } | Select-Object -Last 1 }
+            if (-not $asset) { $asset = $win | Where-Object { $_.name -eq 'whisper-bin-x64.zip' } | Select-Object -First 1 }
+            if (-not $asset) { $asset = $win | Where-Object { $_.name -notmatch '(?i)cublas|cuda|blas|vulkan|sycl|hip' } | Select-Object -First 1 }
+            if ($asset) { $rel = $r; break }
+        }
+        if (-not $asset) {
+            $seen | Select-Object -First 5 | ForEach-Object { Write-Host "    $_" }
+            throw "no Windows build found in the last whisper.cpp releases"
+        }
         $tmp = Join-Path ([IO.Path]::GetTempPath()) ("stanley-whisper-" + [guid]::NewGuid())
         New-Item -ItemType Directory -Force $tmp | Out-Null
         Get-File $asset.browser_download_url (Join-Path $tmp $asset.name)
