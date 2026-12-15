@@ -74,7 +74,7 @@ those come only from your own `.env`. Full guide: **[docs/PLUGINS.md](docs/PLUGI
 
 You need a Mac with Apple Silicon and a Claude (Pro or Max) account.
 
-1. Download **Stanley-0.2.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest) and drag it into **Applications**.
+1. Download **Stanley-0.3.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest) and drag it into **Applications**.
 2. Open it. A one-time setup (5 to 15 minutes, mostly downloads) installs speech models, voices, characters, Obsidian and your vault.
 3. Sign in to Claude, allow the microphone, and hold **Space** to talk.
 
@@ -84,7 +84,7 @@ Prefer Terminal?
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.sh)"
 ```
 
-**On Windows 10/11 (beta),** in PowerShell, then double-click **Stanley** on your Desktop:
+**On Windows 10/11 (beta):** download **Stanley-0.3.0-windows.zip** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest), unzip it to a folder you keep, and double-click **Stanley.cmd**. Or in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.ps1 | iex

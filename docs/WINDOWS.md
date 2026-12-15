@@ -6,7 +6,11 @@ replies from Claude with no tools.
 
 ## Install
 
-In PowerShell:
+Download **Stanley-<version>-windows.zip** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest),
+unzip it to a folder you keep (for example `Documents\Stanley`), and double-click **Stanley.cmd**.
+If Windows says it protected your PC, click *More info* > *Run anyway* (the scripts are not signed yet).
+
+Or in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.ps1 | iex

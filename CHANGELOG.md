@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.0
+
+Stanley runs on Windows 10/11 (beta).
+
+- Windows download: unzip `Stanley-0.3.0-windows.zip` and double-click `Stanley.cmd`; the first start runs `install.ps1` (winget: Python, ffmpeg, Node.js, Git, Poppler, Ollama; whisper.cpp Windows build, the CUDA build with an NVIDIA card; Claude Code; vault, Obsidian, Desktop and Start menu shortcuts). Or one line in PowerShell: `irm https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.ps1 | iex`
+- `up.ps1` / `down.ps1` start and stop Stanley; the server runs in its own window
+- Windows voices (SAPI) stand in for macOS voices, and speak when Ollama isn't running
+- `compat.py`: one place for what differs between macOS, Windows and Linux (file locks, npm `.cmd` tools run without `cmd.exe`, plugin scripts by extension or `#!` line, UTF-8 everywhere, whisper.cpp paths)
+- Reading: `.docx` reports work without macOS `textutil`
+- Windows CI on every pull request: tests, installer, Windows voice to whisper.cpp to a daily note, server start and stop
+- Not yet on Windows: phone access, `.doc` / `.pages` reports, a signed installer. See `docs/WINDOWS.md`
+
 ## v0.2.0
 
 Stanley becomes a digital twin you can rebuild from parts, and you can reach it from your phone.
