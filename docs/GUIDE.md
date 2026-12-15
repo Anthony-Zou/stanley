@@ -187,6 +187,8 @@ example `docs/spec/v0.1/examples/hooks/onepager.written.copy-to-folder`.
 
 ## Config (env vars)
 
+Put them in `.env` next to `up.sh` (one `VAR=value` per line, not in git) to keep them.
+
 | var | default |
 | --- | --- |
 | `STANLEY_VAULT_DIR` | `~/Documents/Stanley Vault` (point it at a folder inside your Obsidian vault) |
