@@ -1085,6 +1085,8 @@ addEventListener("pointermove", e => { gazeT.x = e.clientX / innerWidth * 2 - 1;
 /* restore: the server knows whether the panel is on; otherwise the last mode (mic stays off until you ask) */
 {
   const j = await fetch("/api/personas").then(r => r.json()).catch(() => ({}));
+  const st = await fetch("/api/state").then(r => r.json()).catch(() => ({}));
+  if (st.has_agent === false && !HIDDEN_MODES.includes("agent")) HIDDEN_MODES.push("agent");  // phone: no terminal
   for (const h of HIDDEN_MODES) document.querySelector(`#modes button[data-mode="${h}"]`)?.remove();
   const modes = ["agent", "stanley", "panel", "notes", "pitch"].filter(x => !HIDDEN_MODES.includes(x));
   const first = modes.includes("agent") ? "agent" : modes[0] || "stanley";

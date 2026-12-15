@@ -12,6 +12,8 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import ipaddress
+import socket
 import json
 import os
 import queue
@@ -67,7 +69,12 @@ def broadcast(event: dict) -> None:
 
 
 # ----------------------------------------------------------- agent glue ----
+_req = threading.local()  # _req.remote is True while a phone-port request is being handled
+
+
 def tmux_send(text: str) -> bool:
+    if getattr(_req, "remote", False):  # nothing from the phone ever reaches the terminal
+        return False
     text = re.sub(r"\s+", " ", text).strip()
     if not text or not shutil.which("tmux"):
         return False
@@ -327,13 +334,44 @@ def auth_token() -> str:
 
 
 def client_ip(h: BaseHTTPRequestHandler) -> str:
-    return (h.headers.get("X-Forwarded-For") or h.client_address[0]).split(",")[0].strip()
+    # The proxy appends the address it saw as the LAST X-Forwarded-For entry; earlier entries are
+    # whatever the caller sent, so they are not used (a caller could make up a new one per guess).
+    return (h.headers.get("X-Forwarded-For") or h.client_address[0]).split(",")[-1].strip()
 
 
 def too_many_fails(ip: str) -> bool:
+    """8 wrong passwords from one address, or 30 from everyone, in 15 min: logins wait out the window."""
     now = time.time()
-    login_fail[ip] = [t for t in login_fail.get(ip, []) if now - t < 900]
-    return len(login_fail[ip]) >= 8  # 8 wrong passwords in 15 min: locked for the rest of the window
+    for k in list(login_fail):
+        login_fail[k] = [t for t in login_fail[k] if now - t < 900]
+    return len(login_fail.get(ip, [])) >= 8 or sum(len(v) for v in login_fail.values()) >= 30
+
+
+# What the phone port (the tunnel) may reach. Everything else answers 404 there: no typing into the
+# Claude Code terminal, no Claude Code hooks, no reading files on this Mac by path.
+REMOTE_GET = {"/", "/index.html", "/avatars.js", "/api/events", "/api/lang", "/api/topics", "/api/pitch",
+              "/api/usage", "/api/personas", "/api/models", "/api/look", "/api/state", "/api/ui"}
+REMOTE_POST = {"/api/live", "/api/note", "/api/personas", "/api/panel", "/api/reading", "/api/reading/upload",
+               "/api/reading/discuss", "/api/topics/propose", "/api/topics/apply", "/api/pitch/start",
+               "/api/pitch/end", "/api/reading/finish", "/api/live/interrupt", "/api/text", "/api/look",
+               "/api/voice", "/api/say", "/api/lang", "/api/practice", "/api/state"}
+
+
+def remote_path_ok(method: str, path: str) -> bool:
+    if method == "POST":
+        return path in REMOTE_POST
+    return path in REMOTE_GET or path.startswith("/api/audio/") or path.startswith("/models/")
+
+
+def public_url(url: str) -> bool:
+    """http(s) URL whose host is on the internet (not this Mac or the home network)."""
+    try:
+        u = urllib.parse.urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return False
+        return all(ipaddress.ip_address(a[4][0]).is_global for a in socket.getaddrinfo(u.hostname, None))
+    except (OSError, ValueError):
+        return False
 
 
 # ---------------------------------------------------------------- http -----
@@ -367,7 +405,7 @@ class H(BaseHTTPRequestHandler):
         if hmac.compare_digest(form.get("password", [""])[0].strip().encode(), PASSWORD.encode()):
             login_fail.pop(ip, None)
             self.send_response(303)
-            self.send_header("Set-Cookie", f"{COOKIE}={auth_token()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax")
+            self.send_header("Set-Cookie", f"{COOKIE}={auth_token()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict")
             self.send_header("Location", "/")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -375,6 +413,20 @@ class H(BaseHTTPRequestHandler):
         login_fail.setdefault(ip, []).append(time.time())
         time.sleep(1)
         return self._login_page("Wrong password.", 401)
+
+    def _remote_denied(self, method: str, path: str) -> bool:
+        """On the phone port: only the allowlist, and POSTs only from the page itself. True = refused (sent)."""
+        _req.remote = self.remote
+        if not self.remote:
+            return False
+        origin = self.headers.get("Origin")
+        if method == "POST" and origin and urllib.parse.urlparse(origin).netloc != self.headers.get("Host", ""):
+            self._json({"error": "forbidden"}, 403)
+            return True
+        if not remote_path_ok(method, path):
+            self._json({"error": "not found"}, 404)
+            return True
+        return False
 
     def _gate(self, path: str) -> bool:
         """True when the request may go on; otherwise the login page (or a 401 for /api/) was sent."""
@@ -405,6 +457,8 @@ class H(BaseHTTPRequestHandler):
         if path == "/healthz":
             return self._json({"ok": True})
         if not self._gate(path):
+            return
+        if self._remote_denied("GET", path):
             return
         if path == "/api/events":
             return self._sse()
@@ -444,10 +498,11 @@ class H(BaseHTTPRequestHandler):
             f = S.STATE_DIR / "look"
             return self._json({"look": f.read_text().strip() if f.exists() else ""})
         if path == "/api/state":
-            return self._json({**state, "target": TMUX_TARGET, "agent": AGENT, "practice": S.practice_on(),
+            return self._json({**state, "target": TMUX_TARGET, "agent": AGENT, "has_agent": not self.remote,
+                               "practice": S.practice_on(),
                                "reading": S.reading(), "reading_status": reading_mod.status()})
         f = (AVATAR / (path.lstrip("/") or "index.html")).resolve()
-        if not str(f).startswith(str(AVATAR)) or not f.is_file():
+        if not f.is_relative_to(AVATAR.resolve()) or not f.is_file():
             return self._json({"error": "not found"}, 404)
         ctype = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
                  ".vrm": "model/gltf-binary"}.get(f.suffix, "application/octet-stream")
@@ -461,8 +516,12 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         if path == "/login" and PASSWORD:
+            if self.remote and self._remote_denied("POST", "/api/look"):  # origin check only
+                return
             return self._do_login()
         if not self._gate(path):
+            return
+        if self._remote_denied("POST", path):
             return
         if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound
             state["owner"] = self.headers["X-Stanley-Client"]
@@ -488,6 +547,10 @@ class H(BaseHTTPRequestHandler):
             if path == "/api/reading":
                 data = json.loads(self._body() or b"{}")
                 old = S.reading()
+                src = str(data.get("source", "")).strip()
+                if self.remote and src and not public_url(src) and src != str(S.reading().get("source", "")):
+                    # from the phone: a web link only (no file on this Mac, nothing on the home network)
+                    return self._json({"error": "From the phone, use a web link"}, 403)
                 f = S.set_reading(data.get("title", ""), data.get("source", ""), data.get("keywords", ""))
                 r = S.reading()
                 if data.get("fresh") and r.get("title"):  # "New report": mark where it starts, for "Sort my day"
@@ -574,6 +637,8 @@ class H(BaseHTTPRequestHandler):
             data = json.loads(self._body() or b"{}")
             if path == "/api/text":  # typed into the avatar page; "to" follows the page's mode
                 text, to = data.get("text", "").strip(), data.get("to", "agent")
+                if self.remote and to not in ("note", "live"):  # the phone never types into the terminal
+                    return self._json({"error": "not available from the phone"}, 403)
                 if not text:
                     return self._json({"sent": False})
                 if to == "note":
