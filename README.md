@@ -43,6 +43,40 @@ with *your* judgment kept apart from what the source said.
 Built for analysts, consultants, founders, strategy teams and students: anyone whose job is to read,
 judge and present. English, Chinese, or both in one sentence.
 
+## 📸 Take the tour
+
+<p align="center"><img src="docs/ui/tour/tour-1-talk.jpg" width="100%" alt="Talk it through. It remembers: the twin answers in its own voice and recalls what you said before"></p>
+<p align="center"><img src="docs/ui/tour/tour-2-read.jpg" width="100%" alt="Say your take, get a one-pager: spoken notes become a brief with your judgment kept apart"></p>
+<p align="center"><img src="docs/ui/tour/tour-3-panel.jpg" width="100%" alt="Five views on one question: Policy, Capital, Academia, Worker and Student"></p>
+<p align="center"><img src="docs/ui/tour/tour-4-practice.jpg" width="100%" alt="Pitch it before the meeting: practice feedback saved as a note"></p>
+<p align="center"><img src="docs/ui/tour/tour-5-yours.jpg" width="100%" alt="Your character, voice and AI: pick or drop in a VRM character"></p>
+<p align="center"><img src="docs/ui/tour/tour-6-phone.jpg" width="100%" alt="The same twin on your phone, through a server you own"></p>
+
+## 🗂 What lands in your Obsidian vault
+
+Everything Stanley writes is plain markdown in your own vault. These are real files from the
+[example vault](docs/spec/v0.1/examples/vault), written by Stanley's own code.
+
+<p align="center"><img src="docs/ui/vault/vault-1-reading.jpg" width="100%" alt="A reading note: your takes, the panel's views, links to the one-pager and practice"></p>
+<p align="center"><img src="docs/ui/vault/vault-2-spoken.jpg" width="100%" alt="Spoken notes organized by the report's sections, with your takes kept apart"></p>
+<p align="center"><img src="docs/ui/vault/vault-3-daily.jpg" width="100%" alt="A daily log: everything you said, timestamped and linked"></p>
+<p align="center"><img src="docs/ui/vault/vault-4-graph.jpg" width="100%" alt="Graph view: days, reports, one-pagers and practice linked together"></p>
+
+<details>
+<summary>Vault layout</summary>
+
+```text
+Stanley/
+├── Daily/      one log per day + a short day summary
+├── Reading/    one note per report, its spoken notes and its one-pager
+├── Pitch/      practice feedback with the transcript
+├── Personas/   panel members: who they are, their voice, their own notes
+└── People/     Me and Stanley, so every line links to who said it
+```
+
+The format is open: [Stanley Vault Format v0.1](docs/spec/README.md).
+</details>
+
 ## 🧩 Bring your own character, voice and AI
 
 Stanley is not one fixed character. Plug in your own, each in one step:
@@ -61,14 +95,6 @@ STANLEY_TTS_VOICE="openai:nova|default"       # your voice, with a fallback
 Anything not built in can be a small program in any language (`cmd:my-voice`, `cmd:my-brain`).
 Shared persona packs can choose a character and voice but can never add a server, a key or a program:
 those come only from your own `.env`. Full guide: **[docs/PLUGINS.md](docs/PLUGINS.md)**.
-
-<p align="center">
-  <img src="docs/ui/panel.jpg" alt="A panel of 3D characters discussing a question" width="100%">
-</p>
-
-| One-pager from spoken notes | Any VRM character, your look |
-|---|---|
-| ![One-pager written from spoken notes](docs/ui/one-pager.jpg) | ![Settings: pick a character](docs/ui/characters.jpg) |
 
 ## ⚡ Get started
 
