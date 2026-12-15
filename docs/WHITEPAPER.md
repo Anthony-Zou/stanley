@@ -1,6 +1,6 @@
 # Stanley: An Open Protocol for Composable AI Personas
 
-**Whitepaper v1.0 · December 2026** · Reference implementation: [Anthony-Zou/stanley](https://github.com/Anthony-Zou/stanley)
+**Whitepaper v1.0 · December 2026** · Reference implementation: [Anthony-Zou/stanley](https://github.com/Anthony-Zou/stanley) · How to plug in your own parts: [PLUGINS.md](PLUGINS.md)
 
 **Abstract.** An AI you can talk to needs more than a language model: it needs ears, a voice, a face, a memory and a set of things it is allowed to do. Today each project welds these parts together, so changing the character, the voice or the underlying model means changing the product. We propose an open protocol that splits an AI persona into six replaceable layers (Ears, Brain, Mouth, Face, Memory and Skills) joined by small, documented interfaces and an event stream. A persona is declared in a single plain-text *persona card* that binds a look, a voice, a brain, a memory scope and a set of skills; swapping any one of them is a one-line change, and several cards can share a room as a panel. Memory is a folder of Markdown files on the user's own disk, in which the user's own statements are recorded apart from everything generated around them. The Brain receives no tools by default: capabilities are granted per card, and extension code is never loaded from shared data. Stanley is the reference implementation.
 
@@ -27,7 +27,7 @@ A persona is six layers. Four form the live path of a conversation; two sit bene
 flowchart TB
     card["Persona card: look, voice, ears, brain, skills, memory"]
     card --> ears & brain & mouth & face
-    ears["Ears<br/><sub>whisper.cpp</sub>"] --> brain["Brain<br/><sub>Claude; Ollama next</sub>"] --> mouth["Mouth<br/><sub>phonon, Kokoro, macOS</sub>"] --> face["Face<br/><sub>any .vrm character</sub>"]
+    ears["Ears<br/><sub>whisper.cpp</sub>"] --> brain["Brain<br/><sub>Claude, Ollama, any API</sub>"] --> mouth["Mouth<br/><sub>phonon, Kokoro, macOS</sub>"] --> face["Face<br/><sub>any .vrm character</sub>"]
     ears -- log --> mem[("Memory: Markdown vault on your disk")]
     brain <-- "recall, record" --> mem
     skills["Skills: notes, panel, one-pager, practice, hooks; granted per card"] <--> mem
@@ -72,7 +72,7 @@ The card has four rules:
 - **C3, defaults are safe.** A missing key falls back to the runtime default; a missing `skills` grants conversation only.
 - **C4, cards are data.** A card can be shared, versioned and published as part of a *persona pack*. It names resources; it never contains executable code.
 
-The keys `look`, `voice_en`, `voice_zh`, `name`, `label` and `active` are implemented in v0.1. The keys `brain`, `ears`, `skills` and `memory` are proposed for v0.2; today those layers are set once per installation.
+The keys `look`, `voice_en`, `voice_zh`, `name`, `label` and `active` are implemented in v0.1, and a voice chain may already name any voice engine (`kokoro:`, `say:`, `openai:`, `cmd:`). The keys `brain`, `ears`, `skills` and `memory` are proposed for v0.2; today the Brain is chosen per installation and per kind of call. Following C4, a card names engines only: endpoints, keys and adapter programs are bound in the user's own configuration, so a shared card cannot redirect the user's words or run code.
 
 ## 4. Layer interfaces
 
@@ -81,9 +81,9 @@ Each layer is defined by what it takes in and what it returns, never by who impl
 | Layer | Contract | Implementations in Stanley v0.1 | Next |
 | --- | --- | --- | --- |
 | **Ears** | 16 kHz mono audio in, text out; any language or a mix | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) large-v3-turbo on the device, through its HTTP `/inference` server (URL and model configurable) | Streaming partial transcripts |
-| **Brain** | System text and prompt in, reply streamed sentence by sentence out; no tools unless granted | Claude through `claude -p`, model configurable (Haiku by default) | Local models through Ollama; any OpenAI-compatible endpoint |
-| **Mouth** | Text, voice id and language in, WAV audio out | Ollama phonon, [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh), macOS voices, chosen per language by fallback chain | Phoneme timings for precise lip-sync |
-| **Face** | Speak events in (text, audio, state); renders, plays the audio, moves the mouth | Any `.vrm` model through [three-vrm](https://github.com/pixiv/three-vrm) in the browser; the mouth opens with the audio's loudness | Viseme-level lip-sync; Live2D adapter |
+| **Brain** | System text and prompt in, reply streamed sentence by sentence out; no tools unless granted | Claude (default), local models through Ollama, any OpenAI-compatible API, or the user's own program (`cmd:`); set per installation and per kind of call | A brain per persona card |
+| **Mouth** | Text, voice id and language in, WAV audio out | Ollama phonon, [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh), macOS voices, any OpenAI-compatible speech API, or the user's own program; chosen per language by fallback chain | Phoneme timings for precise lip-sync |
+| **Face** | Speak events in (text, audio, state); renders, plays the audio, moves the mouth | Any `.vrm` model through [three-vrm](https://github.com/pixiv/three-vrm) in the browser, bundled or dropped in by the user; the mouth opens with the audio's loudness | Viseme-level lip-sync; Live2D adapter |
 | **Memory** | Append-only writes of attributed lines; read and search | Markdown vault (Stanley Vault Format v0.1), searched locally with [qmd](https://github.com/tobi/qmd) | Encrypted sync (section 13) |
 | **Skills** | Named capabilities that read memory and emit events | Notes, Panel, One-pager, Practice; external hooks | Skills as installable packages |
 
