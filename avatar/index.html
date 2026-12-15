@@ -265,7 +265,7 @@
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
 </style>
 </head>
-<body data-mode="agent" data-state="idle">
+<body data-mode="stanley" data-state="idle">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
@@ -291,7 +291,6 @@
     <span id="practiceTag">Practice on</span>
   </div>
   <nav id="modes" class="glass" role="tablist" aria-label="Mode">
-    <button role="tab" data-mode="agent" title="Send what you say to Claude Code in the terminal"><svg><use href="#i-term"/></svg>Claude Code</button>
     <button role="tab" data-mode="stanley" title="Chat with Stanley"><svg><use href="#i-chat"/></svg>Stanley</button>
     <button role="tab" data-mode="panel" title="Panel: people from different walks of life help you think it through"><svg><use href="#i-panel"/></svg>Panel</button>
     <button role="tab" data-mode="notes" title="Notes: only writes down, never answers"><svg><use href="#i-note"/></svg>Notes</button>
@@ -334,7 +333,7 @@
     <button id="hf" type="button" aria-pressed="false" title="Hands-free: just talk, no key needed; interrupt any time"><span class="sw"></span><span class="lab">Hands-free</span></button>
     <button id="mic" type="button" title="Click, or hold Space, to talk" aria-label="Talk"><svg><use href="#i-mic"/></svg></button>
     <form id="controls">
-      <input id="txt" autocomplete="off" placeholder="Type to Claude Code…">
+      <input id="txt" autocomplete="off" placeholder="Type to Stanley…">
       <button id="send" class="icon" type="submit" title="Send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
     </form>
   </div>
@@ -515,7 +514,7 @@ function placePlates() {
 }
 
 /* ---------------- settings: usage, members, looks, theme ---------------- */
-const KIND = { live:"Stanley chat", panel:"Panel", agent:"Claude Code", summary:"Daily summary", "persona-memory":"Persona memory", practice:"Practice report", chat:"Chat", other:"Other" };
+const KIND = { live:"Stanley chat", panel:"Panel", summary:"Daily summary", "persona-memory":"Persona memory", practice:"Practice report", chat:"Chat", other:"Other" };
 async function showUsage() {
   try {
     const u = await (await fetch("/api/usage")).json();
@@ -526,7 +525,7 @@ async function showUsage() {
     const sub = u.plan && u.plan !== "api" && u.plan !== "unknown";
     $("usage").innerHTML = `<div class="stat"><div><b>${$u(u.today.usd)}</b><span>Today</span></div><div><b>${$u(u.month.usd)}</b><span>This month</span></div><div><b>${tok(u.month.tokens)}</b><span>Tokens this month</span></div></div>`
       + `<table class="usage"><tr><th>Use</th><th>Today</th><th>This month</th><th>Tokens</th></tr>${rows}</table>`
-      + `<small class="note">${sub ? `You are on a Claude ${esc(u.plan[0].toUpperCase() + u.plan.slice(1))} subscription: no extra charge, it uses your plan's allowance. Amounts are what the same usage would cost at API prices.` : "Billed at API prices."} The Claude Code row is estimated from the conversation log.</small>`;
+      + `<small class="note">${sub ? `You are on a Claude ${esc(u.plan[0].toUpperCase() + u.plan.slice(1))} subscription: no extra charge, it uses your plan's allowance. Amounts are what the same usage would cost at API prices.` : "Billed at API prices."}</small>`;
   } catch { $("usage").textContent = "—"; }
 }
 showUsage(); setInterval(showUsage, 60000);
@@ -799,7 +798,7 @@ function logLine(kind, who, text, key) {
   li.scrollIntoView({ block:"end" });
 }
 function showSpeech(ev) {
-  const who = ev.label ? `${ev.label}${ev.speaker ? "" : ""}` : (ev.live ? "Stanley" : "Claude Code");
+  const who = ev.label ? `${ev.label}${ev.speaker ? "" : ""}` : "Stanley";
   $("him").innerHTML = `<span class="who">${esc(who)}</span>${esc(ev.text)}`;
 }
 
@@ -853,20 +852,18 @@ function stopSpeaking() {
 }
 
 /* ---------------- modes ---------------- */
-// agent   = push-to-talk / typing goes to Claude Code in the terminal
 // stanley = talk with Stanley (push-to-talk, or hands-free)
 // panel   = the round-table (push-to-talk, or hands-free)
 // notes   = hands-free dictation, nothing answers
-let appMode = "agent";
+let appMode = "stanley";
 const HINTS = {
-  agent:   () => `Hold <kbd>Space</kbd> to talk; release to send it to Claude Code in the terminal`,
   stanley: () => liveOn ? `Hands-free: just talk, interrupt him any time` : `Hold <kbd>Space</kbd> to talk to Stanley, or turn on hands-free`,
   panel:   () => (liveOn ? `Hands-free: just talk, interrupt any time` : `Hold <kbd>Space</kbd> to talk, or turn on hands-free`) + `  ·  say a name to pick who answers, e.g. "let Capital answer"`,
   notes:   () => liveOn ? `Live: just talk  ·  a 3 s pause ends a note  ·  I only write, never answer  ·  tap Live again to stop`
                        : `Tap Live to keep taking notes hands-free  ·  or hold <kbd>Space</kbd> for one note`,
   pitch:   () => pitchSt.active ? `Lead with the conclusion: what you found, why it matters, what you propose  ·  answer questions directly` : `Pick who you pitch to, press "Start", and pitch your findings in one minute`,
 };
-const PLACEHOLDER = { agent:"Type to Claude Code…", stanley:"Type to Stanley…", panel:"Type to the panel…", notes:"Type a note…", pitch:"Type your answer…" };
+const PLACEHOLDER = { stanley:"Type to Stanley…", panel:"Type to the panel…", notes:"Type a note…", pitch:"Type your answer…" };
 function chrome() {
   document.body.dataset.mode = appMode;
   document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === appMode)));
@@ -883,7 +880,6 @@ async function setAppMode(m, { restoring = false } = {}) {
   else if (panelCast || prev === "panel") await setPanel(false);
   if (m === "notes") { if (!notesOn && !restoring) await setLive(true, true); }
   else if (notesOn) await setLive(false);
-  if (m === "agent" && liveOn) await setLive(false);
   if (prev === "pitch" && m !== "pitch") { if (pitchSt.active) { pitchSt = await (await post("/api/pitch/end", { cancel: true })).json(); } showPitch(); setLook(store.get("look", DEFAULT_LOOK)); }
   if (m === "pitch") showPitch();
   if ((m === "stanley" || m === "panel" || m === "pitch") && !restoring && store.get("hf", "0") === "1" && !liveOn) await setLive(true);
@@ -958,7 +954,7 @@ async function send() {
   setMode("thinking");
   const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
   try {
-    const url = appMode === "notes" ? "/api/note" : appMode === "agent" ? "/api/utterance" : "/api/live";
+    const url = appMode === "notes" ? "/api/note" : "/api/live";
     const j = await (await fetch(url, { method:"POST", headers:{ "Content-Type": blob.type }, body: blob })).json();
     if (j.error) throw new Error(j.error);
   } catch (e) { $("err").textContent = e.message; setMode("idle"); }
@@ -970,7 +966,7 @@ addEventListener("keyup", e => { if (e.code === "Space" && !typing()) { e.preven
 $("controls").onsubmit = async e => {
   e.preventDefault(); const t = $("txt").value.trim(); if (!t) return;
   $("txt").value = ""; ac();
-  const to = appMode === "notes" ? "note" : appMode === "agent" ? "agent" : "live";
+  const to = appMode === "notes" ? "note" : "live";
   await post("/api/text", { text: t, to });
 };
 
@@ -1063,10 +1059,10 @@ es.onmessage = m => {
   if (ev.type === "practice") { setPractice(ev.on, false); return; }
   if (ev.type === "user" && ev.note) { $("you").textContent = ev.text; $("him").textContent = "✓ Noted"; logLine("note", curReading?.title ? "Reading note" : "Note", ev.text); setMode(idleMode()); refreshReading(); return; }
   if (ev.type === "user") { $("you").textContent = ev.text; $("him").textContent = ""; $("err").textContent = ""; logLine("me", "You", ev.text); }
-  if (ev.type === "agent") { $("him").textContent = ev.text; logLine("bot", "Claude Code", ev.text); }
+  if (ev.type === "said") { $("him").textContent = ev.text; logLine("bot", "Stanley", ev.text); }
   if (ev.type === "error") { $("err").textContent = ev.text; $("info").textContent = ""; if (!$("topics").hidden) { tpBusy(false); tpHint(ev.text, true); } }
   if (ev.type === "status") $("info").textContent = ev.text && /^[(（]/.test(ev.text) ? ev.text : "";
-  if (ev.type === "speak") logLine("bot", ev.label || (ev.live ? "Stanley" : "Claude Code"), ev.text, `${ev.gen}:${ev.speaker || ""}`);
+  if (ev.type === "speak") logLine("bot", ev.label || "Stanley", ev.text, `${ev.gen}:${ev.speaker || ""}`);
   // several Stanley tabs open: only the one you last used plays sound (no echo)
   if (ev.type === "speak" && ev.owner && ev.owner !== CLIENT) { showSpeech(ev); return; }
   if (ev.type === "speak" && ev.live) { if (!notesOn) enqueue(ev); return; }
@@ -1085,11 +1081,9 @@ addEventListener("pointermove", e => { gazeT.x = e.clientX / innerWidth * 2 - 1;
 /* restore: the server knows whether the panel is on; otherwise the last mode (mic stays off until you ask) */
 {
   const j = await fetch("/api/personas").then(r => r.json()).catch(() => ({}));
-  const st = await fetch("/api/state").then(r => r.json()).catch(() => ({}));
-  if (st.has_agent === false && !HIDDEN_MODES.includes("agent")) HIDDEN_MODES.push("agent");  // phone: no terminal
   for (const h of HIDDEN_MODES) document.querySelector(`#modes button[data-mode="${h}"]`)?.remove();
-  const modes = ["agent", "stanley", "panel", "notes", "pitch"].filter(x => !HIDDEN_MODES.includes(x));
-  const first = modes.includes("agent") ? "agent" : modes[0] || "stanley";
+  const modes = ["stanley", "panel", "notes", "pitch"].filter(x => !HIDDEN_MODES.includes(x));
+  const first = modes[0] || "stanley";
   const m = j.on ? "panel" : store.get("mode", first);
   await setAppMode(modes.includes(m) ? m : first, { restoring: true });
 }

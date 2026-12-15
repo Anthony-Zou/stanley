@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stanley: voice + memory layer for terminal agents.
+"""Stanley: a digital twin with a voice and a memory.
 
 v0 = record your voice, transcribe locally (whisper.cpp), and keep each day's
 conversation as plain markdown in an Obsidian vault. Stdlib only.
@@ -59,7 +59,7 @@ CFG = {
     "language": os.environ.get("STANLEY_LANG", "auto"),
     "prompt": os.environ.get(
         "STANLEY_PROMPT",
-        "A conversation in English, sometimes mixed with Mandarin. Keywords: Claude Code, Codex, tmux, Obsidian, Stanley.",
+        "A conversation in English, sometimes mixed with Mandarin. Keywords: Claude, Obsidian, Stanley.",
     ),
     "mic": os.environ.get("STANLEY_MIC", ":0"),
     "user": os.environ.get("STANLEY_USER", "Me"),
@@ -130,8 +130,8 @@ def ensure_scaffold() -> None:
         marker.write_text(json.dumps({"format": "stanley-vault", "version": SPEC_VERSION}) + "\n")
     people = {
         CFG["user"]: "The human. Talks to [[Stanley]] by voice.",
-        CFG["agent"]: "Face, voice and memory layer for terminal agents "
-        "(Claude Code, Codex). Every day's conversation lives in `Daily/`.",
+        CFG["agent"]: "Your digital twin: listens, takes notes and talks with you. "
+        "Every day's conversation lives in `Daily/`.",
     }
     for name, desc in people.items():
         f = PEOPLE / f"{name}.md"
@@ -154,7 +154,7 @@ def ensure_scaffold() -> None:
         welcome.write_text(
             "---\ntype: index\ntags: [stanley]\n---\n# Welcome to Stanley\n\n"
             "This folder is Stanley's memory: plain markdown you own. Stanley writes here, you can edit "
-            "anything, and Claude Code searches it with qmd.\n\n"
+            "anything, and Stanley searches it with qmd.\n\n"
             "| Folder | What goes there |\n|---|---|\n"
             "| `Daily/` | one note per day with everything you and Stanley said |\n"
             "| `Reading/` | one note per report: your takes, spoken notes, the one-pager |\n"
@@ -635,7 +635,7 @@ def say_wav(text: str, voice: str | None = None) -> bytes:
             break
         else:
             v = "Tingting"
-        subprocess.run(["say", "-v", v, "-o", str(aiff), text], check=True)
+        subprocess.run(["say", "-v", v, "-o", str(aiff), " " + text], check=True)  # never read as an option
         p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(aiff),
                             "-ac", "1", "-ar", "24000", "-f", "wav", "pipe:1"],
                            capture_output=True, check=True)
@@ -706,11 +706,13 @@ def cmd_summarize(a) -> None:
 
 # ------------------------------------------------------------ claude ----
 def _claude_cmd(system: str, prompt: str, stream: bool) -> list[str]:
+    # No tools at all (no shell, no files, no MCP, no settings/hooks from disk): Stanley only talks.
     cmd = ["claude", "-p", "--model", CFG["llm_model"], "--system-prompt", system, "--tools", "",
-           "--strict-mcp-config", "--no-session-persistence", "--setting-sources", ""]
+           "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--no-session-persistence",
+           "--setting-sources", "", "--permission-mode", "default"]
     if stream:
         cmd += ["--output-format", "stream-json", "--include-partial-messages", "--verbose"]
-    return cmd + [prompt]
+    return cmd + ["\n" + prompt]  # leading newline: what you said is never read as a CLI option
 
 
 # ------------------------------------------------------------------ usage / cost ----

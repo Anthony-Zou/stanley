@@ -19,14 +19,6 @@ body:
     attributes:
       label: Mac and macOS
       placeholder: MacBook Air M2, macOS 15.2
-  - type: dropdown
-    id: agent
-    attributes:
-      label: Agent
-      options:
-        - Claude Code
-        - Codex
-        - Not relevant
   - type: textarea
     id: logs
     attributes:

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Stanley server: avatar page <-> whisper <-> agent in tmux <-> phonon voice.
+"""Stanley server: avatar page <-> whisper <-> Stanley's replies (claude -p, no tools) <-> voice.
 
-  browser mic --POST /api/utterance--> whisper --> vault log --> tmux send-keys
-  agent finishes --Claude Code Stop hook--> /api/agent-done --> short line
-      --> phonon TTS --> SSE "speak" --> avatar plays audio, mouth follows it
+  browser mic --POST /api/live or /api/note--> whisper --> vault log
+      --> Stanley answers (live/panel) --> TTS --> SSE "speak" --> avatar plays audio, mouth follows it
 
+Nothing here types into a terminal or runs an agent with tools: Stanley listens, writes notes
+and talks.
 Stdlib only. Run via ./up.sh, or directly: python3 server.py
 """
 from __future__ import annotations
@@ -18,7 +19,6 @@ import json
 import os
 import queue
 import re
-import shutil
 import subprocess
 import tempfile
 import threading
@@ -40,7 +40,7 @@ AVATAR = ROOT / "avatar"
 PORT = int(os.environ.get("STANLEY_PORT", "7788"))
 # Phone access (docs/phone-tunnel.md): scripts/tunnel.sh forwards https://stanley.<your domain> on your
 # own server to this port on 127.0.0.1. It is opened only when a password is set, and every request
-# on it needs the login. The local port stays open to this Mac (its page and the Claude Code hooks).
+# on it needs the login. The local port stays open to this Mac only.
 REMOTE_PORT = int(os.environ.get("STANLEY_REMOTE_PORT", "7789"))
 _PW_FILE = S.STATE_DIR / "password"
 PASSWORD = os.environ.get("STANLEY_PASSWORD", "") or (_PW_FILE.read_text().strip() if _PW_FILE.exists() else "")
@@ -48,14 +48,11 @@ SECRET = os.environ.get("STANLEY_SECRET", "") or (PASSWORD and hashlib.sha256(("
 COOKIE = "stanley_auth"
 login_fail: dict[str, list[float]] = {}
 WHISPER_PORT = int(os.environ.get("STANLEY_WHISPER_PORT", "8178"))
-TMUX_TARGET = os.environ.get("STANLEY_TMUX_TARGET", "stanley:agent")
-AGENT = os.environ.get("STANLEY_AGENT_KIND", "claude")  # claude | codex | other
-MAX_SPOKEN = 280
 
 clients: list[queue.Queue] = []
 clients_lock = threading.Lock()
 audio_cache: dict[str, bytes] = {}
-state = {"state": "idle", "last_sent": "", "sent_at": 0.0}
+state = {"state": "idle"}
 
 
 def broadcast(event: dict) -> None:
@@ -66,90 +63,6 @@ def broadcast(event: dict) -> None:
     with clients_lock:
         for q in list(clients):
             q.put(event)
-
-
-# ----------------------------------------------------------- agent glue ----
-_req = threading.local()  # _req.remote is True while a phone-port request is being handled
-
-
-def tmux_send(text: str) -> bool:
-    if getattr(_req, "remote", False):  # nothing from the phone ever reaches the terminal
-        return False
-    text = re.sub(r"\s+", " ", text).strip()
-    if not text or not shutil.which("tmux"):
-        return False
-    r = subprocess.run(["tmux", "send-keys", "-t", TMUX_TARGET, "-l", text], capture_output=True)
-    if r.returncode != 0:
-        broadcast({"type": "error", "text": f"tmux target {TMUX_TARGET} not found"})
-        return False
-    time.sleep(0.25)
-    subprocess.run(["tmux", "send-keys", "-t", TMUX_TARGET, "Enter"])
-    state["last_sent"], state["sent_at"] = text, time.time()
-    if AGENT != "claude":
-        threading.Thread(target=watch_pane, daemon=True).start()
-    return True
-
-
-def capture_pane() -> str:
-    r = subprocess.run(["tmux", "capture-pane", "-p", "-t", TMUX_TARGET, "-S", "-200"],
-                       capture_output=True, text=True)
-    return r.stdout
-
-
-def watch_pane() -> None:
-    """Fallback for agents without hooks: wait until the pane stops changing."""
-    before = capture_pane()
-    last, stable_since, start = before, time.time(), time.time()
-    while time.time() - start < 600:
-        time.sleep(1.0)
-        cur = capture_pane()
-        if cur != last:
-            last, stable_since = cur, time.time()
-        elif cur != before and time.time() - stable_since > 4:
-            new = cur[len(os.path.commonprefix([before, cur])):]
-            lines = [l.strip() for l in new.splitlines()
-                     if l.strip() and not re.match(r"^[›>│╭╰─▌]|^\W*$", l.strip())]
-            if lines:
-                agent_replied("\n".join(lines[-6:]))
-            return
-
-
-def last_assistant_text(payload: dict) -> str:
-    if payload.get("last_assistant_message"):
-        return str(payload["last_assistant_message"])
-    tp = payload.get("transcript_path")
-    if not tp or not Path(tp).exists():
-        return ""
-    texts: list[str] = []
-    for line in Path(tp).read_text(encoding="utf-8", errors="ignore").splitlines():
-        try:
-            e = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        msg = e.get("message") or {}
-        if e.get("type") == "user" and isinstance(msg.get("content"), str):
-            texts = []  # new human turn
-        elif e.get("type") == "assistant":
-            for c in msg.get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "text":
-                    texts.append(c["text"])
-    return texts[-1] if texts else ""
-
-
-def spoken_line(reply: str) -> str:
-    """The short line Stanley says out loud. Long answers / code stay in the terminal."""
-    m = re.findall(r"^\s*🔊\s*(.+)$", reply, re.M)
-    if m:
-        line = m[-1]
-    else:
-        no_code = re.sub(r"```.*?```", " ", reply, flags=re.S)
-        paras = [p.strip() for p in re.split(r"\n\s*\n", no_code) if p.strip()]
-        line = paras[-1] if paras else ""
-        sents = re.split(r"(?<=[.!?。！？])\s*", line)
-        line = " ".join(sents[:2])
-    line = re.sub(r"[`*_#>\[\]|]", "", line)
-    line = re.sub(r"\s+", " ", line).strip()
-    return line[:MAX_SPOKEN]
 
 
 def say(line: str, log: bool = True, full: str | None = None) -> None:
@@ -166,7 +79,7 @@ def say(line: str, log: bool = True, full: str | None = None) -> None:
         wav = S.tts_wav(line)
     except Exception as e:
         broadcast({"type": "error", "text": f"TTS failed: {e}"})
-        broadcast({"type": "agent", "text": line, "state": "idle"})
+        broadcast({"type": "said", "text": line, "state": "idle"})
         return
     aid = cache_audio(wav)
     broadcast({"type": "speak", "text": line, "audio": f"/api/audio/{aid}", "state": "speaking"})
@@ -178,10 +91,6 @@ def cache_audio(wav: bytes) -> str:
     while len(audio_cache) > 60:
         audio_cache.pop(next(iter(audio_cache)))
     return aid
-
-
-def agent_replied(reply: str) -> None:
-    say(spoken_line(reply), full=reply)
 
 
 # --------------------------------------------------------------- audio -----
@@ -208,13 +117,9 @@ def handle_utterance(raw: bytes, ctype: str, live: bool = False, note: bool = Fa
     if note:  # notes mode: just capture, no reply
         broadcast({"type": "user", "text": text, "state": "listening", "note": True})
         return {"text": text}
-    broadcast({"type": "user", "text": text, "state": "thinking", "live": live})
-    if live:
-        live_mod.last_secs = secs
-        threading.Thread(target=live_mod.respond, args=(text, broadcast, cache_audio), daemon=True).start()
-        return {"text": text}
-    if not tmux_send(text):
-        broadcast({"type": "status", "state": "idle"})
+    broadcast({"type": "user", "text": text, "state": "thinking", "live": True})
+    live_mod.last_secs = secs
+    threading.Thread(target=live_mod.respond, args=(text, broadcast, cache_audio), daemon=True).start()
     return {"text": text}
 
 
@@ -347,8 +252,8 @@ def too_many_fails(ip: str) -> bool:
     return len(login_fail.get(ip, [])) >= 8 or sum(len(v) for v in login_fail.values()) >= 30
 
 
-# What the phone port (the tunnel) may reach. Everything else answers 404 there: no typing into the
-# Claude Code terminal, no Claude Code hooks, no reading files on this Mac by path.
+# What the phone port (the tunnel) may reach. Everything else answers 404 there; reading sources
+# from the phone must be public web links, never a file on this Mac.
 REMOTE_GET = {"/", "/index.html", "/avatars.js", "/api/events", "/api/lang", "/api/topics", "/api/pitch",
               "/api/usage", "/api/personas", "/api/models", "/api/look", "/api/state", "/api/ui"}
 REMOTE_POST = {"/api/live", "/api/note", "/api/personas", "/api/panel", "/api/reading", "/api/reading/upload",
@@ -416,7 +321,6 @@ class H(BaseHTTPRequestHandler):
 
     def _remote_denied(self, method: str, path: str) -> bool:
         """On the phone port: only the allowlist, and POSTs only from the page itself. True = refused (sent)."""
-        _req.remote = self.remote
         if not self.remote:
             return False
         origin = self.headers.get("Origin")
@@ -498,7 +402,7 @@ class H(BaseHTTPRequestHandler):
             f = S.STATE_DIR / "look"
             return self._json({"look": f.read_text().strip() if f.exists() else ""})
         if path == "/api/state":
-            return self._json({**state, "target": TMUX_TARGET, "agent": AGENT, "has_agent": not self.remote,
+            return self._json({**state,
                                "practice": S.practice_on(),
                                "reading": S.reading(), "reading_status": reading_mod.status()})
         f = (AVATAR / (path.lstrip("/") or "index.html")).resolve()
@@ -526,9 +430,6 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound
             state["owner"] = self.headers["X-Stanley-Client"]
         try:
-            if path == "/api/utterance":  # push-to-talk: goes to the panel when it's on
-                return self._json(handle_utterance(self._body(), self.headers.get("Content-Type", ""),
-                                                   live=live_mod.panel_on))
             if path == "/api/live":
                 return self._json(handle_utterance(self._body(), self.headers.get("Content-Type", ""), live=True))
             if path == "/api/personas":  # pick who sits at the table
@@ -636,9 +537,7 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             data = json.loads(self._body() or b"{}")
             if path == "/api/text":  # typed into the avatar page; "to" follows the page's mode
-                text, to = data.get("text", "").strip(), data.get("to", "agent")
-                if self.remote and to not in ("note", "live"):  # the phone never types into the terminal
-                    return self._json({"error": "not available from the phone"}, 403)
+                text, to = data.get("text", "").strip(), data.get("to", "live")
                 if not text:
                     return self._json({"sent": False})
                 if to == "note":
@@ -646,27 +545,9 @@ class H(BaseHTTPRequestHandler):
                     broadcast({"type": "user", "text": text, "state": "listening", "note": True})
                     return self._json({"sent": True})
                 S.append_entry(S.CFG["user"], text)
-                broadcast({"type": "user", "text": text, "state": "thinking", "live": to == "live"})
-                if to == "live":
-                    threading.Thread(target=live_mod.respond, args=(text, broadcast, cache_audio), daemon=True).start()
-                    return self._json({"sent": True})
-                return self._json({"sent": tmux_send(text)})
-            if path == "/api/prompt":  # Claude Code UserPromptSubmit hook
-                p = data.get("prompt", "").strip()
-                recent = time.time() - state["sent_at"] < 30
-                if p and not (recent and re.sub(r"\s+", " ", p) == state["last_sent"]):
-                    S.append_entry(S.CFG["user"], p)  # typed directly in the terminal
-                    broadcast({"type": "user", "text": p, "state": "thinking"})
-                else:
-                    broadcast({"type": "status", "state": "thinking"})
-                # the hook prints this: Claude Code adds additionalContext to the prompt
-                rule = S.lang_rule("Your 🔊 spoken line (and your reply)")
-                return self._json({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                                          "additionalContext": rule}} if rule else {})
-            if path == "/api/agent-done":  # Claude Code Stop hook
-                reply = last_assistant_text(data)
-                threading.Thread(target=agent_replied, args=(reply,), daemon=True).start()
-                return self._json({"ok": True})
+                broadcast({"type": "user", "text": text, "state": "thinking", "live": True})
+                threading.Thread(target=live_mod.respond, args=(text, broadcast, cache_audio), daemon=True).start()
+                return self._json({"sent": True})
             if path == "/api/look":
                 S.STATE_DIR.mkdir(parents=True, exist_ok=True)
                 (S.STATE_DIR / "look").write_text(str(data.get("look", ""))[:200])
@@ -729,8 +610,7 @@ def main() -> None:
         rsrv = ThreadingHTTPServer(("127.0.0.1", REMOTE_PORT), Remote)
         threading.Thread(target=rsrv.serve_forever, daemon=True).start()
         print(f"phone tunnel port 127.0.0.1:{REMOTE_PORT} (login required)")
-    print(f"Stanley → http://localhost:{PORT}  (agent: {AGENT} @ tmux {TMUX_TARGET}"
-          f"{', password on' if PASSWORD else ''})")
+    print(f"Stanley → http://localhost:{PORT}{'  (password on)' if PASSWORD else ''}")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

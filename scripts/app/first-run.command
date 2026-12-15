@@ -6,7 +6,7 @@ cat <<'MSG'
   Welcome to Stanley.
 
   This one-time setup installs what Stanley needs (Homebrew, speech models, voices, 3D
-  characters and Claude Code if you don't have it). It takes 5-15 minutes, mostly downloads.
+  characters and the Claude CLI if you don't have it). It takes 5-15 minutes, mostly downloads.
   Homebrew may ask for your Mac password: type it and press Return (nothing shows while you type).
 
 MSG

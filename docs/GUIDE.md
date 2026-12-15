@@ -7,39 +7,32 @@ Full feature reference. For the overview and install, see the [README](../README
 markdown note in the Obsidian vault, with frontmatter and `[[wiki links]]`.
 Stanley talks back through Ollama's `phonon` TTS. Speech and memory stay on your Mac.
 
-## Start everything (face + voice + memory + agent)
+## Start
 
 ```bash
-./up.sh ~/path/to/your/repo          # Claude Code (default)
-./up.sh ~/path/to/your/repo codex    # Codex (pane-watch fallback, no hooks)
+./up.sh
 ./down.sh
 ```
 
-`up.sh` creates tmux session `stanley`: window `agent` runs Claude Code with Stanley's
-hooks + qmd MCP + voice prompt, window `server` runs `server.py` (avatar page on
-http://localhost:7788, whisper-server kept warm on :8178). The browser opens automatically.
+`up.sh` runs `server.py` in tmux session `stanley` (avatar page on http://localhost:7788,
+whisper-server kept warm on :8178). The browser opens automatically.
 
-On the page: **hold Space** (or click 🎙) to talk, release to send. The transcript is logged
-to the vault and typed into the agent's prompt. The agent works in the terminal as usual and
-ends every reply with a `🔊 ` line; the Stop hook sends it back, Stanley speaks it (phonon for
-English; Kokoro or a macOS `say` voice for Chinese) and the mouth follows the audio. Long answers and
-diffs stay in the terminal; the full reply is folded into the daily note as a callout.
+Stanley is a digital twin only: it listens, takes notes and talks. Nothing you say is typed into a
+terminal, and Stanley's own replies come from `claude -p` with no tools, no MCP servers and no
+settings or hooks from disk.
 
 How the pieces connect:
 
 ```
-mic (browser) → POST /api/utterance → whisper-server → Daily/YYYY-MM-DD.md → tmux send-keys
-Claude Code ─ UserPromptSubmit hook → log typed prompts too
-            ─ Stop hook → /api/agent-done → 🔊 line → TTS → SSE → avatar speaks
-            ─ qmd MCP → searches the whole Obsidian vault (memory)
-corrections → agent appends to Stanley/Corrections.md
+mic (browser) → POST /api/live or /api/note → whisper-server → Daily/YYYY-MM-DD.md
+live / panel  → claude -p (no tools) → reply → TTS → SSE → avatar speaks
 ```
 
 ## Live chat mode
 
 Pick the **Stanley** tab and turn on **Hands-free**. Stanley listens all the time (voice-activity detection in the
 browser), your turn ends after ~0.8 s of silence, and he answers in 1–3 short spoken sentences
-from Claude Haiku via `claude -p` (`STANLEY_LLM_MODEL`), not the coding agent. No local LLM runs. Replies stream sentence by sentence. Start talking while he speaks and he stops
+from Claude Haiku via `claude -p` (`STANLEY_LLM_MODEL`), with no tools. No local LLM runs. Replies stream sentence by sentence. Start talking while he speaks and he stops
 mid-sentence (barge-in); the cut-off reply is logged as *(interrupted)*. Use headphones or keep
 the browser's echo cancellation on so his voice doesn't interrupt himself. Everything is logged
 to the Daily note like normal turns.
@@ -58,7 +51,7 @@ Live is on (a locked screen stops the microphone).
 ## Reply language and Chinese voices
 
 ⚙ → **Reply language**: Auto (answer in the language you spoke), Chinese or EN. It applies to chat,
-the panel, notes, practice and the agent's 🔊 line. Speech recognition stays on auto, so you can speak any mix.
+the panel, notes and practice. Speech recognition stays on auto, so you can speak any mix.
 
 Chinese lines are spoken by **Kokoro-82M v1.1-zh** (Apache-2.0, 103 voices, runs on CPU) when it
 is installed: `scripts/get-kokoro.sh` (~380 MB in `.models/`, own venv `.venv-kokoro/`). The
@@ -142,14 +135,14 @@ Optional personal choices, read when the page opens. Every key can be left out:
 
 ```json
 {
-  "hide_modes": ["agent", "pitch"],
+  "hide_modes": ["pitch"],
   "hide_looks": ["stanley", "stanley_warm", "bot", "orb"],
   "default_look": "vrm:Seed-san.vrm",
   "look_names": { "vrm:Seed-san.vrm": "Lily" }
 }
 ```
 
-`hide_modes` takes tab ids (`agent` = Claude Code, `stanley`, `panel`, `notes`, `pitch` = Practice);
+`hide_modes` takes tab ids (`stanley`, `panel`, `notes`, `pitch` = Practice);
 the page then opens in the first tab left. `default_look` is used until you pick a character;
 `look_names` only changes the label in ⚙ → Look.
 
@@ -164,7 +157,7 @@ of your own (ssh reverse tunnel, no third-party service), behind a password.
 ./stanley loop                 # Enter to start/stop recording, repeat; Ctrl-C quits
 ./stanley listen               # one turn
 ./stanley say "Hello there"     # speak + log as [[Stanley]]
-echo "agent reply" | ./stanley log -w Stanley
+echo "Stanley's reply" | ./stanley log -w Stanley
 ./stanley transcribe memo.m4a  # log an existing recording
 ./stanley summarize            # writes a summary + [[topic]] links
 ./stanley today                # path of today's note
@@ -177,7 +170,7 @@ Tip: `alias stanley=/path/to/stanley/stanley`
 ```
 Daily/2026-12-07.md      one note per day: frontmatter (date, participants, prev/next, summary, topics)
 Practice/                speaking feedback notes + kept recordings (practice mode only)
-Corrections.md           things you corrected the agent on
+Corrections.md           things you corrected Stanley on
 People/<you>.md, People/Stanley.md
 Stanley Index.md         hub (Dataview table if you have the plugin)
 Reading/, Personas/, Pitch/   readings, panel personas, practice cards
@@ -206,7 +199,7 @@ example `docs/spec/v0.1/examples/hooks/onepager.written.copy-to-folder`.
 | `STANLEY_ZH_VOICE` | `Han (Premium)` (macOS `say` voice for Chinese lines when Kokoro is not installed) |
 | `STANLEY_KEEP_AUDIO` | `1` |
 | `STANLEY_HOOKS_DIR` | `~/.config/stanley/hooks` (plugin hooks; kept outside the vault on purpose) |
-| `STANLEY_PORT` | `7788` (hooks in `agent/claude-settings.json` assume 7788) |
+| `STANLEY_PORT` | `7788` |
 | `STANLEY_PASSWORD` | unset; else `.state/password`. With a password, the phone port is opened (login required there) |
 | `STANLEY_REMOTE_PORT` | `7789` (the login-only port the phone tunnel lands on) |
 
@@ -214,6 +207,6 @@ example `docs/spec/v0.1/examples/hooks/onepager.written.copy-to-folder`.
 
 1. ~~voice → daily markdown in Obsidian~~
 2. ~~avatar page (3D head: listening / thinking / speaking, lip-sync to audio)~~
-3. ~~agent hookup via tmux + Claude Code hooks~~
+3. ~~agent hookup via tmux + Claude Code hooks~~ (removed: Stanley is a digital twin, not an agent front end)
 4. ~~qmd keyword search over the vault~~ · semantic search needs `qmd embed` (downloads models)
-5. wake word / hands-free VAD, nicer avatar model (GLB), Codex hooks
+5. wake word / hands-free VAD, nicer avatar model (GLB)
