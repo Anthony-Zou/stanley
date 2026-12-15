@@ -90,7 +90,8 @@ class AccessLog(unittest.TestCase):
         log = (self.state / "access.jsonl").read_text()
         self.assertNotIn(PW, log)
         self.assertNotIn("stanley_auth", log)
-        self.assertEqual((self.state / "access.jsonl").stat().st_mode & 0o077, 0)  # only you can read it
+        if os.name != "nt":  # Windows has no mode bits: the file is private through your user folder's ACL
+            self.assertEqual((self.state / "access.jsonl").stat().st_mode & 0o077, 0)  # only you can read it
 
     def test_phone_switch(self):
         page = {"Origin": f"http://127.0.0.1:{LOCAL}", "Content-Type": "application/json"}

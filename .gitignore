@@ -12,3 +12,4 @@ avatar/models/*.vrm
 dist/
 .installed
 .app-version
+.tools/

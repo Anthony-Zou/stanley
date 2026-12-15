@@ -7,6 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/Anthony-Zou/stanley?style=flat-square&color=8b7bff&label=release)](https://github.com/Anthony-Zou/stanley/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5aa9ff?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-111?style=flat-square&logo=apple)](#-get-started)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20(beta)-0078d4?style=flat-square)](docs/WINDOWS.md)
 [![Notarized](https://img.shields.io/badge/Apple-notarized-3ddc84?style=flat-square&logo=apple&logoColor=white)](https://github.com/Anthony-Zou/stanley/releases/latest)
 
 **[Download](https://github.com/Anthony-Zou/stanley/releases/latest)** ·
@@ -82,6 +83,14 @@ Prefer Terminal?
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.sh)"
 ```
+
+**On Windows 10/11 (beta),** in PowerShell, then double-click **Stanley** on your Desktop:
+
+```powershell
+irm https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.ps1 | iex
+```
+
+What differs on Windows: **[docs/WINDOWS.md](docs/WINDOWS.md)**.
 
 Building from source, configuration and every mode: **[docs/GUIDE.md](docs/GUIDE.md)**.
 

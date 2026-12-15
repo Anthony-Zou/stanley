@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import fcntl
 import json
 import os
 import re
@@ -33,6 +32,7 @@ import urllib.request
 from pathlib import Path
 
 import adapters
+import compat
 
 HOME = Path.home()
 REPO = Path(__file__).resolve().parent
@@ -50,10 +50,13 @@ CFG = {
     ),
     # whisper.cpp: Homebrew binaries on PATH (or a source build in ~/Applications/whisper.cpp);
     # models from ./install.sh in .models/whisper
+    # On Windows, install.ps1 puts the whisper.cpp release in .tools/whisper.
     "whisper_bin": os.environ.get("STANLEY_WHISPER_BIN") or _first(
-        shutil.which("whisper-cli"), HOME / "Applications/whisper.cpp/build/bin/whisper-cli"),
+        shutil.which("whisper-cli"), REPO / ".tools/whisper" / compat.exe_name("whisper-cli"),
+        HOME / "Applications/whisper.cpp/build/bin/whisper-cli"),
     "whisper_model": os.environ.get("STANLEY_WHISPER_MODEL") or _first(
         REPO / ".models/whisper/ggml-large-v3-turbo.bin",
+        REPO / ".models/whisper/ggml-large-v3-turbo-q5_0.bin",  # smaller, faster on a CPU (install.ps1)
         HOME / "Applications/whisper.cpp/models/ggml-large-v3-turbo.bin"),
     "vad_model": os.environ.get("STANLEY_VAD_MODEL") or _first(
         REPO / ".models/whisper/ggml-silero-v6.2.0.bin",
@@ -97,8 +100,7 @@ def emit(event: str, **payload) -> int:
     The hooks folder is outside the vault on purpose: a synced vault must never be able to run code."""
     try:
         hooks = sorted(h for h in HOOKS_DIR.iterdir()
-                       if (h.name == event or h.name.startswith(event + ".")) and h.is_file()
-                       and os.access(h, os.X_OK))
+                       if (h.name == event or h.name.startswith(event + ".")) and compat.is_runnable(h))
     except OSError:
         return 0
     data = json.dumps({"spec": SPEC_VERSION, "event": event, "vault": str(VAULT),
@@ -107,7 +109,7 @@ def emit(event: str, **payload) -> int:
     n = 0
     for h in hooks:
         try:
-            p = subprocess.Popen([str(h)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+            p = subprocess.Popen(compat.script_argv(h), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, cwd=str(VAULT), start_new_session=True,
                                  env={**os.environ, "STANLEY_EVENT": event, "STANLEY_VAULT_DIR": str(VAULT)})
             threading.Thread(target=p.communicate, args=(data,), kwargs={"timeout": 60}, daemon=True).start()
@@ -214,19 +216,19 @@ def append_entry(who: str, text: str, audio_rel: str | None = None,
     if audio_rel:
         block += f"![[{audio_rel}]]\n"
     with open(path, "a+", encoding="utf-8") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        compat.lock(f)
         f.seek(0)
         if not f.read(1):
             f.write(new_day_note(when.date()))
         f.write(block)
-        fcntl.flock(f, fcntl.LOCK_UN)
+        compat.unlock(f)
     return path
 
 
 # ---------------------------------------------------------------- audio ----
 def record_until_enter(out_wav: Path) -> None:
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "avfoundation",
-           "-i", CFG["mic"], "-ac", "1", "-ar", "16000", "-y", str(out_wav)]
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", *compat.mic_input(CFG["mic"]),
+           "-ac", "1", "-ar", "16000", "-y", str(out_wav)]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
         input("🎙  recording… press Enter to stop ")
@@ -393,12 +395,12 @@ def transcribe(wav: Path) -> str:
             return transcribe_server(wav, url)
         except Exception as e:  # fall back to the CLI
             print(f"whisper-server failed ({e}); using whisper-cli", file=sys.stderr)
-    cmd = [CFG["whisper_bin"], "-m", CFG["whisper_model"], "-l", CFG["language"],
-           "-np", "-nt", "-f", str(wav)]
-    if whisper_prompt():
-        cmd += ["--prompt", whisper_prompt()]
+    cmd = [CFG["whisper_bin"], "-m", compat.native_path(CFG["whisper_model"]), "-l", CFG["language"],
+           "-np", "-nt", "-f", compat.native_path(wav)]
+    if compat.ascii_only(whisper_prompt()).strip():
+        cmd += ["--prompt", compat.ascii_only(whisper_prompt())]
     if Path(CFG["vad_model"]).exists():
-        cmd += ["--vad", "-vm", CFG["vad_model"]]
+        cmd += ["--vad", "-vm", compat.native_path(CFG["vad_model"])]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"whisper failed: {r.stderr[-500:]}")
@@ -570,8 +572,11 @@ _say_voices: set[str] | None = None
 
 
 def say_voices() -> set[str]:
-    """Voice names macOS `say` has installed (cached; restart picks up newly downloaded voices)."""
+    """Voice names macOS `say` has installed (cached; restart picks up newly downloaded voices).
+    On Windows: the installed Windows voices (SAPI), which stand in for `say` there."""
     global _say_voices
+    if _say_voices is None and compat.IS_WIN:
+        _say_voices = {name for name, _ in compat.sapi_voices()}
     if _say_voices is None:
         try:
             out = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, timeout=10).stdout
@@ -640,6 +645,8 @@ def say_wav(text: str, voice: str | None = None) -> bytes:
             break
         else:
             v = "Tingting"
+        if compat.IS_WIN:
+            return _say_only_wav(text, v)
         subprocess.run(["say", "-v", v, "-o", str(aiff), " " + text], check=True)  # never read as an option
         p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(aiff),
                             "-ac", "1", "-ar", "24000", "-f", "wav", "pipe:1"],
@@ -662,7 +669,9 @@ def phonon_wav(text: str, voice: str) -> bytes:
         return _wav(r.read())
 
 
-def _say_ok(v: str) -> bool:
+def _say_ok(v: str, zh: bool = False) -> bool:
+    if compat.IS_WIN:
+        return compat.sapi_pick(v, zh) is not None
     if not shutil.which("say"):
         return False
     have = say_voices()
@@ -671,6 +680,10 @@ def _say_ok(v: str) -> bool:
 
 def _say_only_wav(text: str, voice: str) -> bytes:
     with tempfile.TemporaryDirectory() as td:
+        if compat.IS_WIN:  # Windows' own voices; a macOS name like Tingting means "a Chinese voice"
+            wav = Path(td) / "s.wav"
+            compat.sapi_wav(text, compat.sapi_pick(voice, bool(CJK.search(text))) or "", wav)
+            return _wav(wav.read_bytes())
         aiff = Path(td) / "s.aiff"
         subprocess.run(["say", "-v", voice, "-o", str(aiff), " " + text], check=True)  # never read as an option
         return _wav(aiff.read_bytes())
@@ -680,6 +693,8 @@ def voice_chain(text: str, voice: str | None = None, zh_voice: str | None = None
     """The voices to try for this line, in order. Lines with Chinese use the Chinese chain
     (phonon is EN/EU only); everything else the English one. See adapters.py for the engines."""
     en_default = adapters.voice_chain(CFG["tts_voice"], False, [])  # STANLEY_TTS_VOICE may be a chain too
+    if compat.IS_WIN:
+        en_default.append(("say", ""))  # Windows' default voice, when Ollama isn't running
     if CJK.search(text):
         chain = adapters.voice_chain(zh_voice or voice_pref().get("zh"), True, [CFG["zh_voice"], "Tingting"])
         return chain + [v for v in en_default if v not in chain]  # last resort, when nothing Chinese works
@@ -699,7 +714,7 @@ def tts_wav(text: str, voice: str | None = None, zh_voice: str | None = None) ->
                     continue
                 return kokoro_wav(text, arg)
             if engine == "say":
-                if not _say_ok(arg):
+                if not _say_ok(arg, lang == "zh"):
                     continue
                 return _say_only_wav(text, arg)
             if engine == "phonon":
@@ -720,7 +735,7 @@ def tts_wav(text: str, voice: str | None = None, zh_voice: str | None = None) ->
 def speak(text: str, voice: str) -> None:
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         f.write(tts_wav(text, voice))
-    subprocess.run(["afplay", f.name], check=False)
+    compat.play_wav(Path(f.name))
     Path(f.name).unlink(missing_ok=True)
 
 
@@ -765,7 +780,7 @@ def cmd_summarize(a) -> None:
 # ------------------------------------------------------------ claude ----
 def _claude_cmd(system: str, prompt: str, stream: bool, model: str = "") -> list[str]:
     # No tools at all (no shell, no files, no MCP, no settings/hooks from disk): Stanley only talks.
-    cmd = ["claude", "-p", "--model", model or CFG["llm_model"], "--system-prompt", system, "--tools", "",
+    cmd = [*compat.tool("claude"), "-p", "--model", model or CFG["llm_model"], "--system-prompt", system, "--tools", "",
            "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--no-session-persistence",
            "--setting-sources", "", "--permission-mode", "default"]
     if stream:
@@ -897,4 +912,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    compat.ensure_utf8()
     main()

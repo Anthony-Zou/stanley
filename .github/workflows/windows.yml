@@ -1,0 +1,83 @@
+name: Windows
+# Stanley on a real Windows machine: unit tests, the PowerShell scripts, the installer (minus the big
+# downloads), Windows' own voice, whisper.cpp speech-to-text end to end, and the server start/stop.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      STANLEY_VAULT_DIR: ${{ github.workspace }}\..\vault
+      STANLEY_NO_OBSIDIAN: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: PowerShell scripts parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem -Recurse -Filter *.ps1) {
+            $t = $null; $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$t, [ref]$e) | Out-Null
+            foreach ($x in $e) { $bad++; Write-Host "$($f.Name):$($x.Extent.StartLineNumber): $($x.Message)" }
+          }
+          exit $bad
+
+      - name: Unit tests (in UTF-8 mode, as Stanley runs)
+        run: |
+          python -m pip install -q pytest numpy
+          python -X utf8 -m pytest -q tests
+
+      - name: install.ps1 (no winget tools, models, Ollama, Claude, Obsidian)
+        shell: powershell
+        run: .\install.ps1 -Skip tools,qmd,models,voice,claude,obsidian,shortcuts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: ffmpeg
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Speech to text end to end (Windows voice -> wav -> whisper.cpp -> daily note)
+        shell: powershell
+        run: |
+          $env:Path = "C:\ProgramData\chocolatey\bin;$env:Path"
+          curl.exe -fsSL -o tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+          $env:STANLEY_WHISPER_MODEL = "$PWD\tiny.bin"
+          $env:STANLEY_LANG = "en"
+          $py = ".\.venv\Scripts\python.exe"
+          & $py -c "import compat, pathlib; compat.sapi_wav('Hello Stanley. Today I read a report about payments in Singapore.', '', pathlib.Path('said.wav'))"
+          & $py stanley.py transcribe said.wav
+          if ($LASTEXITCODE) { exit 1 }
+          $note = Get-ChildItem "$env:STANLEY_VAULT_DIR\Daily" -Filter *.md | Sort-Object LastWriteTime | Select-Object -Last 1
+          $text = Get-Content -Raw -Encoding UTF8 $note.FullName
+          Write-Host $text
+          if ($text -notmatch '(?i)singapore') { throw "transcript not in the daily note" }
+
+      - name: Voices fall back to Windows' own voice (no Ollama here)
+        shell: powershell
+        run: |
+          $env:Path = "C:\ProgramData\chocolatey\bin;$env:Path"
+          .\.venv\Scripts\python.exe -c "import stanley; w = stanley.tts_wav('Hello there, this is Stanley.'); assert w[:4] == b'RIFF' and len(w) > 20000, len(w); print('voice ok', len(w))"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: up.ps1 starts the server, down.ps1 stops it
+        shell: powershell
+        run: |
+          .\up.ps1 -NoBrowser
+          $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:7788/healthz
+          Write-Host "healthz: $($r.StatusCode)"
+          $page = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:7788/
+          if ($page.Content -notmatch 'Stanley') { throw "page did not load" }
+          .\down.ps1
+          Start-Sleep 2
+          try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:7788/healthz | Out-Null; throw "still running" } catch { if ($_.Exception.Message -eq 'still running') { throw } }
+          Write-Host "stopped"

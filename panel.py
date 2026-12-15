@@ -17,6 +17,7 @@ import subprocess
 import threading
 from pathlib import Path
 
+import compat
 import stanley as S
 
 PERSONAS = S.VAULT / "Personas"
@@ -130,11 +131,11 @@ def knowledge(p: dict, query: str) -> str:
     col = _collection(p)
     try:
         if col not in _indexed:
-            subprocess.run(["qmd", "collection", "add", str(p["dir"]), "--name", col],
+            subprocess.run([*compat.tool("qmd"), "collection", "add", str(p["dir"]), "--name", col],
                            capture_output=True, timeout=30)
-            subprocess.run(["qmd", "update"], capture_output=True, timeout=60)
+            subprocess.run([*compat.tool("qmd"), "update"], capture_output=True, timeout=60)
             _indexed.add(col)
-        r = subprocess.run(["qmd", "search", query, "-c", col, "-n", "3", "--json"],
+        r = subprocess.run([*compat.tool("qmd"), "search", query, "-c", col, "-n", "3", "--json"],
                            capture_output=True, text=True, timeout=5)
         hits = [h for h in json.loads(r.stdout or "[]") if not h.get("file", "").endswith(("persona.md", "memory.md"))]
         return "\n".join(f"  - {h['title']}: " + re.sub(r"@@.*?@@[^\n]*\n", "", h.get("snippet", "")).replace("\n", " ")[:280]

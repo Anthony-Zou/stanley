@@ -7,6 +7,7 @@ import os
 import datetime as dt
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 # The label is fixed; STANLEY_TUNNEL_LABEL exists only so the tests can point at an agent that isn't there.
@@ -21,6 +22,8 @@ def _domain() -> str:
 def status() -> dict:
     """installed: tunnel.sh install was run · on: the agent is loaded · connected: ssh is up · since."""
     out = {"installed": PLIST.exists(), "on": False, "connected": False, "since": ""}
+    if sys.platform != "darwin":  # the tunnel is a macOS launchd agent; elsewhere it is never set up
+        return {**out, "installed": False}
     r = subprocess.run(["launchctl", "print", f"{_domain()}/{LABEL}"], capture_output=True, text=True, timeout=10)
     if r.returncode != 0:
         return out
@@ -44,6 +47,8 @@ def status() -> dict:
 def set_on(on: bool) -> dict:
     cur = status()
     if on and not cur["on"]:
+        if sys.platform != "darwin":
+            raise RuntimeError("Phone access from this page needs a Mac for now (docs/phone-tunnel.md)")
         if not cur["installed"]:
             raise RuntimeError("Phone access is not set up yet: run scripts/tunnel.sh install your-server once")
         subprocess.run(["launchctl", "bootstrap", _domain(), str(PLIST)], capture_output=True, timeout=15)

@@ -15,6 +15,7 @@ import threading
 import time
 import urllib.request
 
+import compat
 import stanley as S
 
 MAX_HISTORY = 24
@@ -172,7 +173,7 @@ def memory_context(query: str) -> str:
         parts.append("Corrections the user made before (always respect these):\n"
                      + corr.read_text(encoding="utf-8")[-1500:])
     try:
-        r = subprocess.run(["qmd", "search", query, "-n", "4", "--json"], capture_output=True,
+        r = subprocess.run([*compat.tool("qmd"), "search", query, "-n", "4", "--json"], capture_output=True,
                            text=True, timeout=3)
         hits = json.loads(r.stdout or "[]")
         today = dt.date.today().isoformat()
@@ -192,7 +193,7 @@ def refresh_index() -> None:
     global _last_index
     if time.time() - _last_index > 60:
         _last_index = time.time()
-        subprocess.run(["qmd", "update"], capture_output=True, timeout=60)
+        subprocess.run([*compat.tool("qmd"), "update"], capture_output=True, timeout=60)
 
 
 def respond(text: str, broadcast, cache_audio) -> None:
