@@ -30,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import access_log
+import phone_switch
 import live as live_mod
 import reading as reading_mod
 import stanley as S
@@ -351,6 +352,22 @@ class H(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _phone_switch(self):
+        """Only from Stanley's own page on this Mac: same origin, JSON (so another site can't post it)."""
+        host = self.headers.get("Host", "")
+        origin = urllib.parse.urlparse(self.headers.get("Origin", "")).netloc
+        local = host.split(":")[0] in ("localhost", "127.0.0.1") and self.client_address[0] in ("127.0.0.1", "::1")
+        if not local or origin != host or "application/json" not in self.headers.get("Content-Type", ""):
+            return self._json({"error": "forbidden"}, 403)
+        on = bool(json.loads(self._body() or b"{}").get("on"))
+        try:
+            st = phone_switch.set_on(on)
+        except RuntimeError as e:
+            return self._json({"error": str(e)}, 409)
+        access_log.record(access_log.THIS_MAC, self.headers.get("User-Agent", ""), "POST", "/api/phone",
+                          "phone-on" if on else "phone-off")
+        return self._json(st)
+
     def _gate(self, path: str) -> bool:
         """True when the request may go on; otherwise the login page (or a 401 for /api/) was sent."""
         if self._authed():
@@ -413,6 +430,8 @@ class H(BaseHTTPRequestHandler):
             return self._json(sorted(f.name for f in (AVATAR / "models").glob("*.vrm")))
         if path == "/api/access" and not self.remote:  # the phone port's access log; this Mac only
             return self._json(access_log.recent())
+        if path == "/api/phone" and not self.remote:  # phone access on/off state; this Mac only
+            return self._json(phone_switch.status())
         if path == "/api/ui":  # personal interface choices (.state/ui.json), see docs/GUIDE.md
             f = S.STATE_DIR / "ui.json"
             try:
@@ -448,6 +467,8 @@ class H(BaseHTTPRequestHandler):
             return
         if self._remote_denied("POST", path):
             return
+        if path == "/api/phone" and not self.remote:  # turn phone access on/off; this Mac's own page only
+            return self._phone_switch()
         if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound
             state["owner"] = self.headers["X-Stanley-Client"]
         try:

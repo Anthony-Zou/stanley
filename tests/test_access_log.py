@@ -41,7 +41,8 @@ class AccessLog(unittest.TestCase):
         cls.state = state
         env = {**os.environ, "STANLEY_STATE_DIR": str(state), "STANLEY_VAULT_DIR": str(vault),
                "STANLEY_PORT": str(LOCAL), "STANLEY_REMOTE_PORT": str(REMOTE), "STANLEY_PASSWORD": PW,
-               "STANLEY_WHISPER_URL": "http://127.0.0.1:9/none", "STANLEY_KOKORO_URL": "http://127.0.0.1:9"}
+               "STANLEY_WHISPER_URL": "http://127.0.0.1:9/none", "STANLEY_KOKORO_URL": "http://127.0.0.1:9",
+               "STANLEY_TUNNEL_LABEL": "com.stanley.test-no-such-agent"}  # never touch the real tunnel
         cls.proc = subprocess.Popen([sys.executable, str(ROOT / "server.py")], cwd=ROOT, env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(60):
@@ -90,6 +91,30 @@ class AccessLog(unittest.TestCase):
         self.assertNotIn(PW, log)
         self.assertNotIn("stanley_auth", log)
         self.assertEqual((self.state / "access.jsonl").stat().st_mode & 0o077, 0)  # only you can read it
+
+    def test_phone_switch(self):
+        page = {"Origin": f"http://127.0.0.1:{LOCAL}", "Content-Type": "application/json"}
+        # the phone port has no such thing, not even with a valid-looking request
+        self.assertEqual(call(REMOTE, "/api/phone")[0], 401)
+        self.assertEqual(call(REMOTE, "/api/phone", b'{"on":false}',
+                              {**page, "Origin": f"http://127.0.0.1:{REMOTE}"})[0], 401)
+        code, h, _ = call(REMOTE, "/login", urllib.parse.urlencode({"password": PW}).encode(),
+                          {"X-Forwarded-For": "198.51.100.8"})
+        signed = {"Cookie": h["Set-Cookie"].split(";")[0], "X-Forwarded-For": "198.51.100.8"}
+        self.assertEqual(call(REMOTE, "/api/phone", headers=signed)[0], 404)
+        self.assertEqual(call(REMOTE, "/api/phone", b'{"on":false}',
+                              {**page, **signed, "Origin": f"http://127.0.0.1:{REMOTE}"})[0], 404)
+        # on this Mac: state readable; changes only from the page itself (same origin, JSON)
+        code, _, body = call(LOCAL, "/api/phone")
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body), {"installed": False, "on": False, "connected": False, "since": ""})
+        self.assertEqual(call(LOCAL, "/api/phone", b'{"on":false}', {"Content-Type": "application/json"})[0], 403)
+        self.assertEqual(call(LOCAL, "/api/phone", b'{"on":false}', {**page, "Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(call(LOCAL, "/api/phone", b"on=0", {**page, "Content-Type": "text/plain"})[0], 403)
+        self.assertEqual(call(LOCAL, "/api/phone", b'{"on":false}', page)[0], 200)
+        self.assertEqual(call(LOCAL, "/api/phone", b'{"on":true}', page)[0], 409)  # not set up: nothing started
+        rows = json.loads(call(LOCAL, "/api/access")[2])["rows"]
+        self.assertEqual((rows[0]["ip"], rows[0]["result"], rows[0]["you"]), ("this Mac", "phone-off", True))
 
 
 if __name__ == "__main__":

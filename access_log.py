@@ -2,7 +2,8 @@
 
 One JSON line per request in .state/access.jsonl (only you can read it): time, client address, a short
 device/browser label, method + path, result. Never passwords, cookies or request bodies.
-Results: ok · login-page · login-ok · wrong-password · locked · no-login · blocked-origin · not-found · error.
+Results: ok · login-page · login-ok · wrong-password · locked · no-login · blocked-origin · not-found · error,
+and phone-on / phone-off when you switch phone access from the Mac.
 Routine requests of a signed-in device (page, polling, audio) are kept at most once per 10 minutes
 per address, so the log stays readable; everything else is always kept.
 Addresses that have signed in successfully are remembered in .state/access-devices.json and shown
@@ -96,6 +97,9 @@ def record(ip: str, ua: str, method: str, path: str, result: str) -> None:
             _trim()
 
 
+THIS_MAC = "this Mac"  # phone-on / phone-off rows from the switch on this Mac's page
+
+
 def recent(limit: int = 200) -> dict:
     """Newest first, each marked you/stranger, plus today's summary."""
     try:
@@ -108,7 +112,8 @@ def recent(limit: int = 200) -> dict:
             rows.append(json.loads(l))
         except ValueError:
             continue
-    mine = _devices()
+    devices = _devices()
+    mine = set(devices) | {THIS_MAC}
     today = dt.date.today().isoformat()
     t = [r for r in rows if r["time"][:10] == today]
     summary = {"logins": sum(r["result"] == "login-ok" for r in t),
@@ -116,4 +121,4 @@ def recent(limit: int = 200) -> dict:
                "strangers": len({r["ip"] for r in t if r["ip"] not in mine}),
                "addresses": len({r["ip"] for r in t})}
     out = [{**r, "you": r["ip"] in mine} for r in reversed(rows[-limit:])]
-    return {"summary": summary, "rows": out, "devices": mine}
+    return {"summary": summary, "rows": out, "devices": devices}

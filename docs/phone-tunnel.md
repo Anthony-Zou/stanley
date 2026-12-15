@@ -50,4 +50,16 @@ See it on the Mac in ⚙ → **Access** (the tab only exists on the Mac's own pa
 phone address), or in Terminal: `scripts/access-log.sh` (last 50), `scripts/access-log.sh 200`,
 `scripts/access-log.sh -f` (follow live).
 
+## Turning phone access on and off
+
+⚙ → **Access** on the Mac also has a **Phone access** switch, with what it is doing now (off, on and
+connected since when, or connecting). Off unloads the tunnel's launchd agent (`launchctl bootout`):
+the phone address then shows an error and nothing on this Mac can be reached from outside. On loads
+it again (`launchctl bootstrap`). Your Mac's own page keeps working either way. The switch only
+exists on the Mac's own page: through the phone address it is "not found", and it accepts changes
+only from Stanley's page itself. Each change is written to the access log as "this Mac".
+
+The phone address works only while this Mac is awake and Stanley is running: when the Mac sleeps or
+is off, the phone gets an error page.
+
 `scripts/tunnel.sh status | logs | uninstall` shows the state, the log, or removes the tunnel.
