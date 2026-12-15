@@ -167,7 +167,7 @@
   #hf[aria-pressed="true"] { color:var(--text); }
   #hf[aria-pressed="true"] .sw { background:var(--listen); }
   #hf[aria-pressed="true"] .sw::after { left:13px; background:#fff; }
-  body[data-mode="stanley"] #hf, body[data-mode="panel"] #hf, body[data-mode="pitch"] #hf { display:inline-flex; }
+  body[data-mode="stanley"] #hf, body[data-mode="panel"] #hf, body[data-mode="pitch"] #hf, body[data-mode="notes"] #hf { display:inline-flex; }
   #controls { flex:1; min-width:0; display:flex; align-items:center; gap:4px; margin:0; }
   #txt { flex:1; min-width:0; height:40px; border:0; background:none; outline:none; padding:0 8px 0 6px; font-size:14px; }
   #txt::placeholder { color:var(--text-3); }
@@ -259,6 +259,7 @@
     .dock-inner { gap:6px; }
     #hf { padding:0 10px 0 8px; }
     #hf .lab { display:none; }
+    body[data-mode="notes"] #hf .lab { display:inline; }  /* "Live" stays readable on a phone */
     .sheet { top:auto; left:0; right:0; bottom:0; width:auto; max-height:82vh; border-radius:var(--r-lg) var(--r-lg) 0 0; padding-bottom:var(--safe-b); }
   }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
@@ -431,6 +432,12 @@ const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return localStorage.getItem("stanley." + k) ?? d; } catch { return d; } },
                 set(k, v) { try { localStorage.setItem("stanley." + k, v); } catch {} } };
 const post = (url, body) => fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) });
+// Personal interface choices from .state/ui.json (docs/GUIDE.md, "Interface"): hidden tabs and characters,
+// the default character, your own names for characters. Empty = everything shown.
+const UI = await fetch("/api/ui").then(r => r.json()).catch(() => ({}));
+const HIDDEN_MODES = UI.hide_modes || [], HIDDEN_LOOKS = new Set(UI.hide_looks || []), LOOK_NAMES = UI.look_names || {};
+const DEFAULT_LOOK = UI.default_look || "stanley";
+const HF_LABEL = "Hands-free";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 
 /* ---------------- scene ---------------- */
@@ -457,10 +464,12 @@ const glow = new THREE.Mesh(new THREE.CircleGeometry(2.4, 64), new THREE.MeshBas
 glow.position.z = -1.2; stage.add(glow);
 
 let avatar = null;
-function setLook(id) {
-  if (!LOOKS[id]) id = "stanley";
+function setLook(id, share = true) {
+  if (!LOOKS[id]) id = LOOKS[DEFAULT_LOOK] ? DEFAULT_LOOK : "stanley";
   if (avatar) { stage.remove(avatar.group); avatar.group.traverse(o => { o.geometry?.dispose(); }); avatar = null; }
   store.set("look", id);
+  // shared with your other devices, so the phone shows the character you picked on the Mac
+  if (share && !id.startsWith("drop:")) post("/api/look", { look: id }).catch(() => {});
   if (!panelCast) { avatar = LOOKS[id].make(); stage.add(avatar.group); }
   post("/api/voice", LOOKS[id].voice || {}).catch(() => {});
   document.querySelectorAll("#looks button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
@@ -483,7 +492,7 @@ async function setPanel(on) {
   if (panelCast) { for (const c of panelCast) stage.remove(c.av.group); panelCast = null; }
   $("plates").innerHTML = "";
   halo.visible = glow.visible = !on;
-  if (!on) { setLook(store.get("look", "stanley")); return; }
+  if (!on) { setLook(store.get("look", DEFAULT_LOOK)); return; }
   if (avatar) { stage.remove(avatar.group); avatar = null; }
   panelCast = j.personas.map(p => {
     const inner = (LOOKS[p.look] || LOOKS.stanley).make();
@@ -549,7 +558,9 @@ const ACCENTS = { sky:"#5aa9ff", mint:"#3ddcb0", violet:"#a98bff", coral:"#ff8a6
 const BGS = { night:"Night", dusk:"Dusk", mint:"Forest", light:"Light" };
 let accent = new THREE.Color(ACCENTS.sky);
 function addLook(id, l) {
+  if (LOOK_NAMES[id]) l = { ...l, label: LOOK_NAMES[id] };
   LOOKS[id] = l;
+  if (HIDDEN_LOOKS.has(id)) return;
   const b = document.createElement("button"); b.className = "opt"; b.dataset.id = id; b.textContent = l.label;
   b.onclick = () => { setLook(id); preview(id); }; $("looks").append(b);
 }
@@ -749,7 +760,13 @@ $("opCopy").onclick = async () => { try { await navigator.clipboard.writeText(op
 $("reading").onsubmit = e => { e.preventDefault(); setReading($("rTitle").value, $("rSource").value, $("rKeys").value); };
 $("rClear").onclick = () => setReading("", "", "");
 $("readingEdit").onclick = () => { openSheet("settings", "talk"); $("rTitle").focus(); };
-setLook(store.get("look", "stanley")); setAccent(store.get("accent", "sky")); setBg(store.get("bg", "night"));
+{ // the character picked last on any device; a browser that never shared its pick teaches the server
+  const shared = await fetch("/api/look").then(r => r.json()).then(j => j.look).catch(() => "");
+  let mine = store.get("look", DEFAULT_LOOK);
+  if (HIDDEN_LOOKS.has(mine)) mine = DEFAULT_LOOK;
+  if (shared && LOOKS[shared] && !HIDDEN_LOOKS.has(shared)) setLook(shared, false); else setLook(mine, mine !== DEFAULT_LOOK);
+}
+setAccent(store.get("accent", "sky")); setBg(store.get("bg", "night"));
 fetch("/api/state").then(r => r.json()).then(s => { setPractice(!!s.practice, false); curReading = s.reading; showReading(s.reading, s.reading_status || {}); }).catch(() => {});
 
 /* ---------------- state ---------------- */
@@ -845,14 +862,16 @@ const HINTS = {
   agent:   () => `Hold <kbd>Space</kbd> to talk; release to send it to Claude Code in the terminal`,
   stanley: () => liveOn ? `Hands-free: just talk, interrupt him any time` : `Hold <kbd>Space</kbd> to talk to Stanley, or turn on hands-free`,
   panel:   () => (liveOn ? `Hands-free: just talk, interrupt any time` : `Hold <kbd>Space</kbd> to talk, or turn on hands-free`) + `  ·  say a name to pick who answers, e.g. "let Capital answer"`,
-  notes:   () => `After each section, say a sentence or two of your own take  ·  I only write, never answer  ·  a 3 s pause ends a note`,
+  notes:   () => liveOn ? `Live: just talk  ·  a 3 s pause ends a note  ·  I only write, never answer  ·  tap Live again to stop`
+                       : `Tap Live to keep taking notes hands-free  ·  or hold <kbd>Space</kbd> for one note`,
   pitch:   () => pitchSt.active ? `Lead with the conclusion: what you found, why it matters, what you propose  ·  answer questions directly` : `Pick who you pitch to, press "Start", and pitch your findings in one minute`,
 };
 const PLACEHOLDER = { agent:"Type to Claude Code…", stanley:"Type to Stanley…", panel:"Type to the panel…", notes:"Type a note…", pitch:"Type your answer…" };
 function chrome() {
   document.body.dataset.mode = appMode;
   document.querySelectorAll("#modes button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === appMode)));
-  $("hf").setAttribute("aria-pressed", String(liveOn && !notesOn));
+  $("hf").setAttribute("aria-pressed", String(appMode === "notes" ? liveOn && notesOn : liveOn && !notesOn));
+  $("hf").querySelector(".lab").textContent = appMode === "notes" ? "Live" : HF_LABEL;
   $("txt").placeholder = PLACEHOLDER[appMode];
   $("hint").innerHTML = HINTS[appMode]();
   $("mic").classList.toggle("hot", liveOn && mode === "listening");
@@ -865,7 +884,7 @@ async function setAppMode(m, { restoring = false } = {}) {
   if (m === "notes") { if (!notesOn && !restoring) await setLive(true, true); }
   else if (notesOn) await setLive(false);
   if (m === "agent" && liveOn) await setLive(false);
-  if (prev === "pitch" && m !== "pitch") { if (pitchSt.active) { pitchSt = await (await post("/api/pitch/end", { cancel: true })).json(); } showPitch(); setLook(store.get("look", "stanley")); }
+  if (prev === "pitch" && m !== "pitch") { if (pitchSt.active) { pitchSt = await (await post("/api/pitch/end", { cancel: true })).json(); } showPitch(); setLook(store.get("look", DEFAULT_LOOK)); }
   if (m === "pitch") showPitch();
   if ((m === "stanley" || m === "panel" || m === "pitch") && !restoring && store.get("hf", "0") === "1" && !liveOn) await setLive(true);
   chrome();
@@ -900,7 +919,20 @@ $("pitchEnd").onclick = async () => {
   await post("/api/pitch/end", {});
 };
 fetch("/api/pitch").then(r => r.json()).then(j => { pitchSt = j; showPitch(); }).catch(() => {});
-$("hf").onclick = async () => { ac(); const on = !(liveOn && !notesOn); store.set("hf", on ? "1" : "0"); await setLive(on); chrome(); };
+$("hf").onclick = async () => {
+  ac();
+  if (appMode === "notes") { await setLive(!(liveOn && notesOn), true); chrome(); return; }  // Notes Live: dictation, nothing answers
+  const on = !(liveOn && !notesOn); store.set("hf", on ? "1" : "0"); await setLive(on); chrome();
+};
+// keep a phone's screen on while the mic is live (a locked screen stops the mic)
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.onrelease = () => { wakeLock = null; }; }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && liveOn) keepAwake(true); });
 
 /* ---------------- mic ---------------- */
 let rec, micStream, micAnalyser, chunks = [];
@@ -960,7 +992,7 @@ async function setLive(on, notes = false) {
   notesOn = on && notes; liveOn = on;
   if (!on) {
     liveNode?.disconnect(); liveSrc?.disconnect(); liveStream?.getTracks().forEach(t => t.stop());
-    liveNode = liveSrc = liveStream = null; inTurn = false; setMode("idle"); chrome(); return;
+    liveNode = liveSrc = liveStream = null; inTurn = false; keepAwake(false); setMode("idle"); chrome(); return;
   }
   const ctx = ac();
   try {
@@ -997,7 +1029,7 @@ async function setLive(on, notes = false) {
       }
     }
   };
-  setMode("listening"); chrome();
+  keepAwake(true); setMode("listening"); chrome();
 }
 function toWav(chunks, rate) {
   // native sample rate; the server resamples with ffmpeg (proper low-pass, no aliasing)
@@ -1053,8 +1085,11 @@ addEventListener("pointermove", e => { gazeT.x = e.clientX / innerWidth * 2 - 1;
 /* restore: the server knows whether the panel is on; otherwise the last mode (mic stays off until you ask) */
 {
   const j = await fetch("/api/personas").then(r => r.json()).catch(() => ({}));
-  const m = j.on ? "panel" : store.get("mode", "agent");
-  await setAppMode(["agent", "stanley", "panel", "notes", "pitch"].includes(m) ? m : "agent", { restoring: true });
+  for (const h of HIDDEN_MODES) document.querySelector(`#modes button[data-mode="${h}"]`)?.remove();
+  const modes = ["agent", "stanley", "panel", "notes", "pitch"].filter(x => !HIDDEN_MODES.includes(x));
+  const first = modes.includes("agent") ? "agent" : modes[0] || "stanley";
+  const m = j.on ? "panel" : store.get("mode", first);
+  await setAppMode(modes.includes(m) ? m : first, { restoring: true });
 }
 
 /* ---------------- animate ---------------- */

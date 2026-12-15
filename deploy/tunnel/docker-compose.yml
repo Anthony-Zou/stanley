@@ -1,0 +1,19 @@
+# Coolify: new resource → Docker Compose → this file. Set TUNNEL_PUBKEY in Environment Variables,
+# and the domain https://stanley.<your domain> on service `gate`, port 7788.
+# The server firewall must let port 2222 in (ufw: `ufw route allow proto tcp to any port 2222`).
+services:
+  gate:
+    build: .
+    restart: unless-stopped
+    environment:
+      - TUNNEL_PUBKEY=${TUNNEL_PUBKEY:?paste the Mac public key}
+    ports:
+      - "2222:2222"
+    expose:
+      - "7788"
+    volumes:
+      - gate-keys:/keys
+    mem_limit: 64m
+    cpus: 0.25
+volumes:
+  gate-keys:

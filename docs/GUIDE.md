@@ -51,6 +51,10 @@ set what you're reading (title, link or file path, names/jargon to hear correctl
 goes to `Stanley/Reading/<title>.md` (timestamped, linked to the day) and to the Daily note, so
 later you can open the report with Claude and discuss it with your own notes.
 
+The **Live** switch next to the text box keeps Notes listening hands-free: just talk, and each
+3-second pause ends a note. Tap **Live** again to stop. On a phone the screen is kept awake while
+Live is on (a locked screen stops the microphone).
+
 ## Reply language and Chinese voices
 
 ⚙ → **Reply language**: Auto (answer in the language you spoke), Chinese or EN. It applies to chat,
@@ -128,7 +132,31 @@ speech rate (syllables/min, Chinese characters + English words), pauses (≥0.4 
 ## Avatar looks
 
 ⚙ → Look: Stanley, Stanley · warm, Bot, Orb, Mochi and every `.vrm` in `avatar/models/`; six
-accent colours; four backgrounds. Choices are remembered in the browser. Looks live in `avatar/avatars.js`.
+accent colours; four backgrounds. Accent and background are remembered in the browser; the
+character you pick is also kept by the server (`.state/look`), so your phone shows the same one.
+Looks live in `avatar/avatars.js`.
+
+## Interface (`.state/ui.json`)
+
+Optional personal choices, read when the page opens. Every key can be left out:
+
+```json
+{
+  "hide_modes": ["agent", "pitch"],
+  "hide_looks": ["stanley", "stanley_warm", "bot", "orb"],
+  "default_look": "vrm:Seed-san.vrm",
+  "look_names": { "vrm:Seed-san.vrm": "Lily" }
+}
+```
+
+`hide_modes` takes tab ids (`agent` = Claude Code, `stanley`, `panel`, `notes`, `pitch` = Practice);
+the page then opens in the first tab left. `default_look` is used until you pick a character;
+`look_names` only changes the label in ⚙ → Look.
+
+## Phone access
+
+[docs/phone-tunnel.md](phone-tunnel.md): reach Stanley on your Mac from your phone through a server
+of your own (ssh reverse tunnel, no third-party service), behind a password.
 
 ## CLI (no browser)
 
@@ -179,6 +207,8 @@ example `docs/spec/v0.1/examples/hooks/onepager.written.copy-to-folder`.
 | `STANLEY_KEEP_AUDIO` | `1` |
 | `STANLEY_HOOKS_DIR` | `~/.config/stanley/hooks` (plugin hooks; kept outside the vault on purpose) |
 | `STANLEY_PORT` | `7788` (hooks in `agent/claude-settings.json` assume 7788) |
+| `STANLEY_PASSWORD` | unset; else `.state/password`. With a password, the phone port is opened (login required there) |
+| `STANLEY_REMOTE_PORT` | `7789` (the login-only port the phone tunnel lands on) |
 
 ## Roadmap
 

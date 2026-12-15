@@ -10,6 +10,8 @@ Stdlib only. Run via ./up.sh, or directly: python3 server.py
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import hmac
 import json
 import os
 import queue
@@ -34,6 +36,15 @@ live_mod.panel_on = PANEL_FLAG.exists() and PANEL_FLAG.read_text().strip() == "1
 ROOT = Path(__file__).resolve().parent
 AVATAR = ROOT / "avatar"
 PORT = int(os.environ.get("STANLEY_PORT", "7788"))
+# Phone access (docs/phone-tunnel.md): scripts/tunnel.sh forwards https://stanley.<your domain> on your
+# own server to this port on 127.0.0.1. It is opened only when a password is set, and every request
+# on it needs the login. The local port stays open to this Mac (its page and the Claude Code hooks).
+REMOTE_PORT = int(os.environ.get("STANLEY_REMOTE_PORT", "7789"))
+_PW_FILE = S.STATE_DIR / "password"
+PASSWORD = os.environ.get("STANLEY_PASSWORD", "") or (_PW_FILE.read_text().strip() if _PW_FILE.exists() else "")
+SECRET = os.environ.get("STANLEY_SECRET", "") or (PASSWORD and hashlib.sha256(("stanley:" + PASSWORD).encode()).hexdigest())
+COOKIE = "stanley_auth"
+login_fail: dict[str, list[float]] = {}
 WHISPER_PORT = int(os.environ.get("STANLEY_WHISPER_PORT", "8178"))
 TMUX_TARGET = os.environ.get("STANLEY_TMUX_TARGET", "stanley:agent")
 AGENT = os.environ.get("STANLEY_AGENT_KIND", "claude")  # claude | codex | other
@@ -300,8 +311,81 @@ def start_whisper_server() -> subprocess.Popen | None:
     return p
 
 
+# ---------------------------------------------------------------- auth -----
+LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Stanley</title>
+<style>body{font:16px -apple-system,system-ui,sans-serif;background:#111;color:#eee;display:grid;place-items:center;height:100vh;margin:0}
+form{display:flex;flex-direction:column;gap:12px;width:min(320px,86vw)}input,button{font:inherit;padding:12px;border-radius:10px;border:1px solid #444;background:#1c1c1c;color:#eee}
+button{background:#e8e3d9;color:#111;border:0}p{color:#e66;min-height:1em;margin:0}</style></head>
+<body><form method="post" action="/login"><h2>Stanley</h2><input type="password" name="password" placeholder="Password" autofocus
+autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+<button>Sign in</button><p>%s</p></form></body></html>"""
+
+
+def auth_token() -> str:
+    return hmac.new(SECRET.encode(), b"stanley-session-v1", hashlib.sha256).hexdigest()
+
+
+def client_ip(h: BaseHTTPRequestHandler) -> str:
+    return (h.headers.get("X-Forwarded-For") or h.client_address[0]).split(",")[0].strip()
+
+
+def too_many_fails(ip: str) -> bool:
+    now = time.time()
+    login_fail[ip] = [t for t in login_fail.get(ip, []) if now - t < 900]
+    return len(login_fail[ip]) >= 8  # 8 wrong passwords in 15 min: locked for the rest of the window
+
+
 # ---------------------------------------------------------------- http -----
 class H(BaseHTTPRequestHandler):
+    remote = False  # True on the phone-tunnel port
+
+    def _authed(self) -> bool:
+        if not PASSWORD:
+            return True
+        if not self.remote and self.client_address[0] in ("127.0.0.1", "::1"):
+            return True
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == COOKIE and hmac.compare_digest(v, auth_token()):
+                return True
+        return False
+
+    def _login_page(self, msg: str = "", code: int = 200):
+        b = (LOGIN_PAGE % msg).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _do_login(self):
+        ip = client_ip(self)
+        if too_many_fails(ip):
+            return self._login_page("Too many tries. Try again in 15 minutes.", 429)
+        form = urllib.parse.parse_qs(self._body().decode("utf-8", "ignore"))
+        if hmac.compare_digest(form.get("password", [""])[0].strip().encode(), PASSWORD.encode()):
+            login_fail.pop(ip, None)
+            self.send_response(303)
+            self.send_header("Set-Cookie", f"{COOKIE}={auth_token()}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax")
+            self.send_header("Location", "/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        login_fail.setdefault(ip, []).append(time.time())
+        time.sleep(1)
+        return self._login_page("Wrong password.", 401)
+
+    def _gate(self, path: str) -> bool:
+        """True when the request may go on; otherwise the login page (or a 401 for /api/) was sent."""
+        if self._authed():
+            return True
+        if path.startswith("/api/"):
+            self._json({"error": "login required"}, 401)
+        else:
+            self._login_page()
+        return False
+
     def log_message(self, fmt, *args):
         pass
 
@@ -318,6 +402,10 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path == "/healthz":
+            return self._json({"ok": True})
+        if not self._gate(path):
+            return
         if path == "/api/events":
             return self._sse()
         if path.startswith("/api/audio/"):
@@ -346,6 +434,15 @@ class H(BaseHTTPRequestHandler):
             return self._json({"on": live_mod.panel_on, "personas": panel.public(), "all": panel.roster()})
         if path == "/api/models":
             return self._json(sorted(f.name for f in (AVATAR / "models").glob("*.vrm")))
+        if path == "/api/ui":  # personal interface choices (.state/ui.json), see docs/GUIDE.md
+            f = S.STATE_DIR / "ui.json"
+            try:
+                return self._json(json.loads(f.read_text()) if f.exists() else {})
+            except ValueError:
+                return self._json({})
+        if path == "/api/look":  # the character picked last, on any device (the phone shows the Mac's)
+            f = S.STATE_DIR / "look"
+            return self._json({"look": f.read_text().strip() if f.exists() else ""})
         if path == "/api/state":
             return self._json({**state, "target": TMUX_TARGET, "agent": AGENT, "practice": S.practice_on(),
                                "reading": S.reading(), "reading_status": reading_mod.status()})
@@ -363,6 +460,10 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        if path == "/login" and PASSWORD:
+            return self._do_login()
+        if not self._gate(path):
+            return
         if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound
             state["owner"] = self.headers["X-Stanley-Client"]
         try:
@@ -501,6 +602,10 @@ class H(BaseHTTPRequestHandler):
                 reply = last_assistant_text(data)
                 threading.Thread(target=agent_replied, args=(reply,), daemon=True).start()
                 return self._json({"ok": True})
+            if path == "/api/look":
+                S.STATE_DIR.mkdir(parents=True, exist_ok=True)
+                (S.STATE_DIR / "look").write_text(str(data.get("look", ""))[:200])
+                return self._json({"ok": True})
             if path == "/api/voice":
                 S.set_voice_pref(data.get("en"), data.get("zh"))
                 return self._json({"ok": True})
@@ -553,7 +658,14 @@ def main() -> None:
     ws = None if os.environ.get("STANLEY_WHISPER_URL") else start_whisper_server()
     ko = start_kokoro()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    print(f"Stanley → http://localhost:{PORT}  (agent: {AGENT} @ tmux {TMUX_TARGET})")
+    if PASSWORD and REMOTE_PORT and REMOTE_PORT != PORT:
+        class Remote(H):
+            remote = True
+        rsrv = ThreadingHTTPServer(("127.0.0.1", REMOTE_PORT), Remote)
+        threading.Thread(target=rsrv.serve_forever, daemon=True).start()
+        print(f"phone tunnel port 127.0.0.1:{REMOTE_PORT} (login required)")
+    print(f"Stanley → http://localhost:{PORT}  (agent: {AGENT} @ tmux {TMUX_TARGET}"
+          f"{', password on' if PASSWORD else ''})")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

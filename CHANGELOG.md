@@ -13,4 +13,8 @@ First public preview.
 - One-line installer (`get.sh`) and `install.sh` that also install Homebrew, Python, Claude Code and a Stanley.app shortcut
 - Setup creates the notes vault (Welcome note, Daily, Reading, Personas), indexes it with qmd, and installs Obsidian
 - English UI, prompts and notes
+- Phone access through your own server: login-only port, ssh reverse tunnel (`scripts/tunnel.sh`) and a tiny sshd gate container (`deploy/tunnel`), see `docs/phone-tunnel.md`
+- The picked character is kept server-side, so every device shows the same one
+- Notes: a Live switch for hands-free note taking; the screen stays awake while the mic is live
+- `.state/ui.json`: hide tabs or characters, set the default character, rename characters
 - Stanley Vault Format v0.1 (docs/spec): note types, line grammar, persona spec, JSON Schemas, an example vault, `tools/check_vault.py`, and plugin hooks (`~/.config/stanley/hooks`, 8 events)
