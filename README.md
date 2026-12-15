@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/ui/hero.jpg" alt="Stanley: give your AI agent a face, a voice and a memory" width="100%">
+<img src="docs/ui/hero.jpg" alt="Stanley: your digital twin, with a face, a voice and a memory" width="100%">
 
 <br>
 
@@ -8,8 +8,6 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-5aa9ff?style=flat-square)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-111?style=flat-square&logo=apple)](#-quick-start)
 [![Notarized](https://img.shields.io/badge/Apple-notarized-3ddc84?style=flat-square&logo=apple&logoColor=white)](https://github.com/Anthony-Zou/stanley/releases/latest)
-[![Works with Claude Code](https://img.shields.io/badge/works%20with-Claude%20Code-d97757?style=flat-square)](https://www.anthropic.com/claude-code)
-[![Works with Codex](https://img.shields.io/badge/works%20with-Codex-10a37f?style=flat-square)](https://github.com/openai/codex)
 
 **[Download](https://github.com/Anthony-Zou/stanley/releases/latest)** ·
 **[Quick start](#-quick-start)** ·
@@ -26,9 +24,10 @@
 
 <br>
 
-> **Your agent lives in a terminal. Stanley gives it somewhere to stand.**
-> A 3D character you talk to out loud, that hears you on-device, answers with the Claude Code or
-> Codex you already use, and quietly writes everything you think into your own Obsidian vault.
+> **Your digital twin: a voice and a memory for how you think.**
+> A 3D character you talk to out loud, that hears you on-device, talks it through with you, and
+> quietly writes everything you think into your own Obsidian vault. It does not drive a terminal
+> or an agent: Stanley listens, takes notes and talks, nothing more.
 
 Stanley is built for the moment you are reading something that matters (a market report, a paper,
 a strategy deck) and want to think out loud with someone who keeps notes, keeps *your* opinions
@@ -103,19 +102,19 @@ coaching card with pace, pauses and filler-word stats.
 ```mermaid
 flowchart LR
     you([🎙 You speak]) --> stt["whisper.cpp<br/><sub>on-device speech-to-text</sub>"]
-    stt --> agent["Claude Code / Codex<br/><sub>the agent you already use</sub>"]
-    agent --> tts["Local voice<br/><sub>phonon · Kokoro · macOS</sub>"]
+    stt --> reply["Stanley's replies<br/><sub>Claude via claude -p, no tools</sub>"]
+    reply --> tts["Local voice<br/><sub>phonon · Kokoro · macOS</sub>"]
     tts --> face["3D VRM character<br/><sub>lip-sync in the browser</sub>"]
     stt --> vault[("Obsidian vault<br/><sub>daily notes · one-pagers</sub>")]
-    agent <--> qmd["qmd<br/><sub>local search</sub>"] <--> vault
+    reply <--> qmd["qmd<br/><sub>local search</sub>"] <--> vault
 ```
 
-Listening, speaking and memory all run on your Mac. Only the text you send to your agent leaves
-it, exactly as when you type into Claude Code or Codex yourself.
+Listening, speaking and memory all run on your Mac. Only the text Stanley answers leaves it, sent
+to Claude with no tools: no shell, no files, no MCP. Nothing you say is typed into a terminal.
 
 ## ⚡ Quick start
 
-You need a Mac with Apple Silicon and a Claude (Pro or Max) or ChatGPT account for Codex.
+You need a Mac with Apple Silicon and a Claude (Pro or Max) account.
 
 **1. Download the app** (easiest)
 
@@ -123,9 +122,9 @@ You need a Mac with Apple Silicon and a Claude (Pro or Max) or ChatGPT account f
    and drag **Stanley** into **Applications**.
 2. Open it. The app is signed and notarized by Apple, so it opens like any other app.
 3. A Terminal window runs the one-time setup (5-15 minutes, mostly downloads): speech models,
-   voices, 3D characters, Claude Code, Obsidian, and your vault in `~/Documents/Stanley Vault`.
+   voices, 3D characters, the Claude CLI, Obsidian, and your vault in `~/Documents/Stanley Vault`.
    Homebrew may ask for your Mac password.
-4. Sign in to Claude Code once, allow the microphone, and hold **Space** to talk.
+4. Sign in to Claude once, allow the microphone, and hold **Space** to talk.
 
 After that, Stanley is one click away in Launchpad.
 
@@ -149,8 +148,7 @@ Run it from Terminal:
 
 ```bash
 export STANLEY_VAULT_DIR=~/Documents/MyVault/Stanley   # optional, a folder in your Obsidian vault
-./up.sh ~/path/to/your/project          # Claude Code
-./up.sh ~/path/to/your/project codex    # Codex
+./up.sh                                 # start
 ./down.sh                               # stop
 ```
 
@@ -162,11 +160,10 @@ to allow it once under **System Settings → Privacy & Security → Open Anyway*
 
 </details>
 
-## ✦ Five modes
+## ✦ Four modes
 
 | Mode | What it does |
 |---|---|
-| **Claude Code** | Your speech is typed into the agent; it works in the terminal and speaks back a one-line summary |
 | **Stanley** | Live, hands-free conversation with your character; interrupt any time |
 | **Panel** | Several characters think through your question from different angles |
 | **Notes** | Only listens and writes. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
@@ -184,7 +181,8 @@ note types and line grammar, persona packs, and plugin hooks. See
 ## ✦ Private by design
 
 - 🎙 Audio is transcribed on your machine. Recordings are deleted after 7 days (kept only in practice mode).
-- 📁 Notes are plain markdown in a folder you choose. Nothing is uploaded except the text you send to your agent.
+- 📁 Notes are plain markdown in a folder you choose. Nothing is uploaded except what Stanley answers (to Claude, with no tools).
+- 📱 Optional phone access through a server you own, behind a password: [docs/phone-tunnel.md](docs/phone-tunnel.md).
 - 📊 Usage and cost of every Claude call is logged locally (`.state/usage.jsonl`) and shown on the page.
 
 ## ✦ Built on

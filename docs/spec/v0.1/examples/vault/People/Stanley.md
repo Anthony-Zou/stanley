@@ -4,4 +4,4 @@ tags: [stanley]
 ---
 # Stanley
 
-Face, voice and memory layer for terminal agents (Claude Code, Codex). Every day's conversation lives in `Daily/`.
+Your digital twin: listens, takes notes and talks with you. Every day's conversation lives in `Daily/`.

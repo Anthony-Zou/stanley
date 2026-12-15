@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stanley installer for macOS (Apple Silicon). Safe to run again: it skips what is already there.
-#   ./install.sh            everything Stanley needs, plus Claude Code if you have no agent yet
+#   ./install.sh            everything Stanley needs, plus the Claude CLI for its replies
 #   ./install.sh --all      also Kokoro Chinese voices (~380 MB; otherwise macOS voices speak Chinese)
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -42,10 +42,9 @@ if ollama list 2>/dev/null | grep '^phonon' >/dev/null; then ok phonon; else oll
 if ls "$DIR"/avatar/models/*.vrm >/dev/null 2>&1; then ok "characters"; else "$DIR/scripts/get-models.sh" >/dev/null && ok "7 sample characters"; fi
 [ "$ALL" = 1 ] && "$DIR/scripts/get-kokoro.sh"
 
-say "6/7 Your AI agent"
-if command -v claude >/dev/null; then ok "Claude Code"
-elif command -v codex >/dev/null; then ok "Codex"
-else brew install --cask claude-code && ok "Claude Code installed (you sign in the first time Stanley starts)"
+say "6/7 Claude (Stanley's replies; runs with no tools)"
+if command -v claude >/dev/null; then ok "Claude CLI"
+else brew install --cask claude-code && ok "Claude CLI installed (sign in once with: claude)"
 fi
 
 say "7/7 Memory (Obsidian vault + qmd search) and shortcuts"
@@ -84,7 +83,7 @@ cat <<MSG
 
 $(printf '\033[1;32mStanley is ready.\033[0m')
   • Open Stanley.app (Launchpad or ~/Applications), or run: stanley-up
-  • First start: Claude Code asks you to sign in, and your browser asks for the microphone.
+  • First start: sign in to Claude once (run: claude), and your browser asks for the microphone.
   • Your notes live in: $VAULT (open it in Obsidian with "Open folder as vault").
   • Hold Space on the page to talk.
 Optional: ./install.sh --all   for natural Chinese voices (Kokoro)

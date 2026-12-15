@@ -4,7 +4,7 @@ tags: [stanley]
 ---
 # Welcome to Stanley
 
-This folder is Stanley's memory: plain markdown you own. Stanley writes here, you can edit anything, and Claude Code searches it with qmd.
+This folder is Stanley's memory: plain markdown you own. Stanley writes here, you can edit anything, and Stanley searches it with qmd.
 
 | Folder | What goes there |
 |---|---|

@@ -1,11 +1,7 @@
 """How much Stanley's Claude calls cost.
 
-Two sources:
-  - .state/usage.jsonl   every `claude -p` call Stanley makes (LIVE, PANEL, summaries, practice,
-                         persona memory), with tokens and the API-equivalent cost from the CLI.
-  - the tmux agent       the Claude Code session in tmux; estimated from its transcripts
-                         (~/.claude/projects/<project>/*.jsonl), Haiku messages only, so other
-                         Claude sessions in the same folder are not counted.
+Source: .state/usage.jsonl, every `claude -p` call Stanley makes (live chat, panel, summaries,
+practice, persona memory), with tokens and the API-equivalent cost from the CLI.
 On a Claude subscription these calls use the plan's quota and nothing extra is billed; the dollar
 figures are what the same tokens would cost on the API.
 """
@@ -25,7 +21,6 @@ PRICES = {
     "sonnet-5": (2.0, 10.0), "sonnet-4": (3.0, 15.0),
     "opus-5": (4.0, 20.0), "opus-4": (5.0, 25.0),
 }
-AGENT_PROJECTS = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(Path(__file__).resolve().parent))
 _plan: str | None = None
 
 
@@ -58,46 +53,6 @@ def stanley_rows():
             continue
 
 
-def agent_rows(since: dt.date):
-    """Usage of the tmux Claude Code agent (Haiku messages in this project's transcripts)."""
-    if not AGENT_PROJECTS.exists():
-        return
-    cutoff = dt.datetime.combine(since, dt.time()).timestamp()
-    seen = set()
-    for f in AGENT_PROJECTS.glob("*.jsonl"):
-        if f.stat().st_mtime < cutoff:
-            continue
-        for line in f.open(encoding="utf-8", errors="ignore"):
-            if '"usage"' not in line or "haiku" not in line:
-                continue
-            try:
-                e = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            m = e.get("message") or {}
-            model, u, mid = m.get("model", ""), m.get("usage") or {}, m.get("id")
-            if "haiku" not in model or not u or mid in seen:
-                continue
-            seen.add(mid)
-            ts = (e.get("timestamp") or "")[:19]
-            try:
-                when = dt.datetime.fromisoformat(ts).replace(tzinfo=dt.timezone.utc).astimezone().replace(tzinfo=None)
-            except ValueError:
-                continue
-            if when.date() < since:
-                continue
-            pin, pout = _price(model)
-            cc = u.get("cache_creation") or {}
-            w1h = cc.get("ephemeral_1h_input_tokens", 0)
-            w5m = u.get("cache_creation_input_tokens", 0) - w1h
-            usd = (u.get("input_tokens", 0) * pin + u.get("output_tokens", 0) * pout + w5m * pin * 1.25
-                   + w1h * pin * 2 + u.get("cache_read_input_tokens", 0) * pin * 0.1) / 1e6
-            yield {"ts": when.isoformat(timespec="seconds"), "kind": "agent", "model": model,
-                   "in": u.get("input_tokens", 0), "out": u.get("output_tokens", 0),
-                   "cache_w": u.get("cache_creation_input_tokens", 0),
-                   "cache_r": u.get("cache_read_input_tokens", 0), "usd": round(usd, 6)}
-
-
 def _tok(r: dict) -> int:
     return r["in"] + r["out"] + r["cache_w"] + r["cache_r"]
 
@@ -107,7 +62,7 @@ def summary() -> dict:
     month0 = today.replace(day=1)
     out = {"plan": plan(), "today": {"usd": 0.0, "tokens": 0, "calls": 0, "by": {}},
            "month": {"usd": 0.0, "tokens": 0, "calls": 0, "by": {}}, "days": {}}
-    rows = [r for r in stanley_rows() if r["ts"][:10] >= month0.isoformat()] + list(agent_rows(month0))
+    rows = [r for r in stanley_rows() if r["ts"][:10] >= month0.isoformat()]
     for r in rows:
         day = r["ts"][:10]
         buckets = [out["month"]] + ([out["today"]] if day == today.isoformat() else [])
@@ -122,7 +77,7 @@ def summary() -> dict:
 
 def day_total(d: dt.date) -> dict:
     key = d.isoformat()
-    rows = [r for r in stanley_rows() if r["ts"][:10] == key] + [r for r in agent_rows(d) if r["ts"][:10] == key]
+    rows = [r for r in stanley_rows() if r["ts"][:10] == key]
     by: dict = {}
     for r in rows:
         by[r["kind"]] = by.get(r["kind"], 0.0) + r["usd"]
