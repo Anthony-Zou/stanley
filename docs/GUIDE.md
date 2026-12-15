@@ -46,7 +46,7 @@ live / panel  → claude -p (no tools) → reply → TTS → SSE → avatar spea
 
 Pick the **Stanley** tab and turn on **Hands-free**. Stanley listens all the time (voice-activity detection in the
 browser), your turn ends after ~0.8 s of silence, and he answers in 1–3 short spoken sentences
-from Claude Haiku via `claude -p` (`STANLEY_LLM_MODEL`), with no tools. No local LLM runs. Replies stream sentence by sentence. Start talking while he speaks and he stops
+from Claude Haiku via `claude -p` (`STANLEY_LLM_MODEL`) by default, with no tools. Set `STANLEY_BRAIN` to use a local model through Ollama, any OpenAI-compatible API or your own program instead ([PLUGINS.md](PLUGINS.md)). Replies stream sentence by sentence. Start talking while he speaks and he stops
 mid-sentence (barge-in); the cut-off reply is logged as *(interrupted)*. Use headphones or keep
 the browser's echo cancellation on so his voice doesn't interrupt himself. Everything is logged
 to the Daily note like normal turns.
@@ -211,8 +211,12 @@ Put them in `.env` next to `up.sh` (one `VAR=value` per line, not in git) to kee
 | `STANLEY_WHISPER_BIN` / `STANLEY_WHISPER_MODEL` | Homebrew `whisper-cli`, `.models/whisper/ggml-large-v3-turbo.bin` |
 | `STANLEY_MIC` | `:0` (default input) (list: `ffmpeg -f avfoundation -list_devices true -i ""`) |
 | `STANLEY_LANG` | `auto` |
-| `STANLEY_TTS_VOICE` | `default` (`ollama show phonon` lists voices) |
+| `STANLEY_TTS_VOICE` | `default` (`ollama show phonon` lists voices); may be a voice chain such as `openai:nova\|default` |
 | `STANLEY_LLM_MODEL` | `claude-haiku-5-5` (via `claude -p`) |
+| `STANLEY_BRAIN` | the AI for every reply: `claude:<model>` (default), `ollama:<model>`, `openai:<model>`, `cmd:<name>`; `STANLEY_BRAIN_<KIND>` for one kind ([PLUGINS.md](PLUGINS.md)) |
+| `STANLEY_OPENAI_BASE`, `STANLEY_OPENAI_KEY` | endpoint and key for `openai:` brains and voices (`STANLEY_OPENAI_TTS_BASE`, `STANLEY_OPENAI_TTS_MODEL` for voices) |
+| `STANLEY_ADAPTERS_DIR` | `~/.config/stanley/adapters` (your own `cmd:` brain and voice programs) |
+| `STANLEY_CHARACTERS_DIR` | `~/.config/stanley/characters` (your own `.vrm` characters) |
 | `STANLEY_ZH_VOICE` | `Han (Premium)` (macOS `say` voice for Chinese lines when Kokoro is not installed) |
 | `STANLEY_KEEP_AUDIO` | `1` |
 | `STANLEY_HOOKS_DIR` | `~/.config/stanley/hooks` (plugin hooks; kept outside the vault on purpose) |
