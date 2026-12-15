@@ -7,6 +7,20 @@ Full feature reference. For the overview and install, see the [README](../README
 markdown note in the Obsidian vault, with frontmatter and `[[wiki links]]`.
 Stanley talks back through Ollama's `phonon` TTS. Speech and memory stay on your Mac.
 
+## Install from source
+
+```bash
+git clone https://github.com/Anthony-Zou/stanley.git ~/Stanley && cd ~/Stanley && ./install.sh
+```
+
+The one-line installer (`get.sh`) does the same and adds Stanley.app to `~/Applications`; add
+`--all` for natural Chinese voices (Kokoro). Set `STANLEY_VAULT_DIR` to a folder inside your
+Obsidian vault if you don't want the default `~/Documents/Stanley Vault`.
+
+Building the app yourself (`scripts/build-app.sh --dmg`) signs and notarizes it only if you have a
+Developer ID certificate and a `notarytool` profile; otherwise macOS asks you to allow it once under
+**System Settings → Privacy & Security → Open Anyway**.
+
 ## Start
 
 ```bash
