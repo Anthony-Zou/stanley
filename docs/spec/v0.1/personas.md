@@ -39,13 +39,17 @@ Put notes, excerpts and reports for this persona in this folder.
 | `label` | yes | Short role shown on screen and in `Panel · <label>` lines. |
 | `title` | no | Longer caption under the avatar. |
 | `look` | no | Avatar: `vrm:<file>.vrm` (a model in `avatar/models/`) or a built-in look (`stanley`, `stanley_warm`). Default `stanley`. |
-| `voice_en` | no | English TTS voice (Ollama phonon voice name). |
-| `voice_zh` | no | Chinese voices, `|`-separated, first one available wins; `kokoro:<id>` picks a Kokoro voice. |
+| `voice_en` | no | English voice chain, `\|`-separated, first one that works wins. A bare name is an Ollama phonon voice; `kokoro:`, `say:`, `openai:` and `cmd:` name other engines ([PLUGINS.md](../../PLUGINS.md)). |
+| `voice_zh` | no | Chinese voice chain, the same way; a bare name is a macOS voice, `kokoro:<id>` a Kokoro voice. |
 | `active` | no | `false` benches them (kept, not at the table). Default `true`. |
 
 The body before `## Knowledge` (at most ~2,600 characters is used) is the persona's description. It
 SHOULD say three things: **who they are** (their position in society), **what they read events
 through** (their lens), and **what they notice that others miss**.
+
+A card names engines and voices only. It MUST NOT be able to set a URL, an API key or a program
+path: those come from the user's own configuration, so a shared persona pack cannot redirect the
+user's words or run code. A `cmd:<name>` voice resolves only to a program in the user's adapters folder.
 
 Frontmatter MUST be flat (see [vault.md](vault.md#frontmatter)): Stanley reads it line by line.
 

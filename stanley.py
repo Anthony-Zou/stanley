@@ -32,6 +32,8 @@ import threading
 import urllib.request
 from pathlib import Path
 
+import adapters
+
 HOME = Path.home()
 REPO = Path(__file__).resolve().parent
 
@@ -67,7 +69,10 @@ CFG = {
     "ollama": os.environ.get("OLLAMA_HOST_URL", "http://localhost:11434"),
     "tts_model": os.environ.get("STANLEY_TTS_MODEL", "phonon"),
     "tts_voice": os.environ.get("STANLEY_TTS_VOICE", "default"),
-    "llm_model": os.environ.get("STANLEY_LLM_MODEL", "claude-haiku-5-5"),  # Claude model via `claude -p` (no local LLM)
+    "llm_model": os.environ.get("STANLEY_LLM_MODEL", "claude-haiku-5-5"),  # Claude model via `claude -p`
+    # Bring your own AI (adapters.py, docs/PLUGINS.md): claude:<model> | ollama:<model> | openai:<model> |
+    # cmd:<name>. STANLEY_BRAIN_<KIND> (LIVE, PANEL, READING, ...) overrides it for one kind of call.
+    "brain": os.environ.get("STANLEY_BRAIN", ""),
     "zh_voice": os.environ.get("STANLEY_ZH_VOICE", "Han (Premium)"),
     # Kokoro sidecar (scripts/kokoro_server.py) for natural Chinese; voices are written "kokoro:zm_010"
     "kokoro_url": os.environ.get("STANLEY_KOKORO_URL", "http://127.0.0.1:8179"),
@@ -619,7 +624,7 @@ def kokoro_wav(text: str, voice: str, speed: float = 1.0) -> bytes:
 
 
 def say_wav(text: str, voice: str | None = None) -> bytes:
-    """macOS `say` for Chinese lines (phonon has no Chinese voice)."""
+    """macOS `say` for Chinese lines (phonon has no Chinese voice). Kept for callers; tts_wav is the way."""
     with tempfile.TemporaryDirectory() as td:
         aiff = Path(td) / "s.aiff"
         chain = zh_voice_chain(voice or voice_pref().get("zh"))
@@ -642,21 +647,74 @@ def say_wav(text: str, voice: str | None = None) -> bytes:
         return p.stdout
 
 
-def tts_wav(text: str, voice: str | None = None, zh_voice: str | None = None) -> bytes:
-    """Ollama phonon -> proper WAV bytes (header fixed via ffmpeg).
-    Lines with Chinese go to macOS `say` (STANLEY_ZH_VOICE) since phonon is EN/EU only."""
-    if CJK.search(text) and shutil.which("say"):
-        return say_wav(text, zh_voice)
-    voice = voice or voice_pref().get("en") or CFG["tts_voice"]
-    body = json.dumps({"model": CFG["tts_model"], "input": text[:4000],
-                       "voice": voice}).encode()
+def _wav(raw: bytes) -> bytes:
+    """Any audio a voice returns -> a WAV the browser plays (header fixed via ffmpeg)."""
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                        "-ac", "1", "-ar", "24000", "-f", "wav", "pipe:1"], input=raw, capture_output=True, check=True)
+    return p.stdout
+
+
+def phonon_wav(text: str, voice: str) -> bytes:
+    body = json.dumps({"model": CFG["tts_model"], "input": text[:4000], "voice": voice or CFG["tts_voice"]}).encode()
     req = urllib.request.Request(f"{CFG['ollama']}/v1/audio/speech", data=body,
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=120) as r:
-        raw = r.read()
-    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0",
-                        "-f", "wav", "pipe:1"], input=raw, capture_output=True, check=True)
-    return p.stdout
+        return _wav(r.read())
+
+
+def _say_ok(v: str) -> bool:
+    if not shutil.which("say"):
+        return False
+    have = say_voices()
+    return not have or v in have or any(h.startswith(v + " (") for h in have)
+
+
+def _say_only_wav(text: str, voice: str) -> bytes:
+    with tempfile.TemporaryDirectory() as td:
+        aiff = Path(td) / "s.aiff"
+        subprocess.run(["say", "-v", voice, "-o", str(aiff), " " + text], check=True)  # never read as an option
+        return _wav(aiff.read_bytes())
+
+
+def voice_chain(text: str, voice: str | None = None, zh_voice: str | None = None) -> list[tuple[str, str]]:
+    """The voices to try for this line, in order. Lines with Chinese use the Chinese chain
+    (phonon is EN/EU only); everything else the English one. See adapters.py for the engines."""
+    en_default = adapters.voice_chain(CFG["tts_voice"], False, [])  # STANLEY_TTS_VOICE may be a chain too
+    if CJK.search(text):
+        chain = adapters.voice_chain(zh_voice or voice_pref().get("zh"), True, [CFG["zh_voice"], "Tingting"])
+        return chain + [v for v in en_default if v not in chain]  # last resort, when nothing Chinese works
+    chain = adapters.voice_chain(voice or voice_pref().get("en"), False, [])
+    return chain + [v for v in en_default if v not in chain]
+
+
+def tts_wav(text: str, voice: str | None = None, zh_voice: str | None = None) -> bytes:
+    """Speak one line with the first voice in its chain that works (kokoro / say / phonon / openai / cmd)."""
+    global _kokoro_seen
+    errors = []
+    lang = "zh" if CJK.search(text) else "en"
+    for engine, arg in voice_chain(text, voice, zh_voice):
+        try:
+            if engine == "kokoro":
+                if not kokoro_up():
+                    continue
+                return kokoro_wav(text, arg)
+            if engine == "say":
+                if not _say_ok(arg):
+                    continue
+                return _say_only_wav(text, arg)
+            if engine == "phonon":
+                return phonon_wav(text, arg)
+            if engine == "openai":
+                return _wav(adapters.openai_tts(text, arg))
+            if engine == "cmd":
+                name, _, v = arg.partition("/")
+                return _wav(adapters.cmd_tts(name, text, v, lang))
+        except Exception as e:
+            if engine == "kokoro":
+                _kokoro_seen = (time.time(), False)
+            errors.append(f"{engine}:{arg}: {e}")
+            print(f"voice {engine}:{arg} failed ({e}); trying the next one", file=sys.stderr)
+    raise RuntimeError("no voice worked: " + ("; ".join(errors) or "none available"))
 
 
 def speak(text: str, voice: str) -> None:
@@ -705,9 +763,9 @@ def cmd_summarize(a) -> None:
 
 
 # ------------------------------------------------------------ claude ----
-def _claude_cmd(system: str, prompt: str, stream: bool) -> list[str]:
+def _claude_cmd(system: str, prompt: str, stream: bool, model: str = "") -> list[str]:
     # No tools at all (no shell, no files, no MCP, no settings/hooks from disk): Stanley only talks.
-    cmd = ["claude", "-p", "--model", CFG["llm_model"], "--system-prompt", system, "--tools", "",
+    cmd = ["claude", "-p", "--model", model or CFG["llm_model"], "--system-prompt", system, "--tools", "",
            "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--no-session-persistence",
            "--setting-sources", "", "--permission-mode", "default"]
     if stream:
@@ -736,9 +794,30 @@ def record_usage(kind: str, result: dict) -> None:
             f.write(json.dumps(row) + "\n")
 
 
+def brain_for(kind: str = "other") -> tuple[str, str]:
+    """Which AI answers this kind of call: STANLEY_BRAIN_<KIND>, else STANLEY_BRAIN, else Claude."""
+    spec = os.environ.get("STANLEY_BRAIN_" + re.sub(r"[^A-Z0-9]", "_", kind.upper()), "") or CFG["brain"]
+    engine, arg = adapters.parse(spec, adapters.BRAIN_ENGINES, "claude")
+    if engine == "claude":
+        arg = arg or CFG["llm_model"]
+    return engine, arg
+
+
+def _record_other(kind: str, engine: str, arg: str, usage: dict) -> None:
+    record_usage(kind, {"usage": {"input_tokens": usage.get("in", 0), "output_tokens": usage.get("out", 0)},
+                        "modelUsage": {f"{engine}:{arg}": {}}, "total_cost_usd": 0})
+
+
 def llm(prompt: str, system: str = "You are a concise assistant.", kind: str = "other") -> str:
-    """One-shot text completion with Claude (Haiku by default) through the Claude Code CLI."""
-    cmd = _claude_cmd(system, prompt, False)
+    """One-shot text completion with the configured brain (Claude Haiku through the CLI by default)."""
+    engine, arg = brain_for(kind)
+    if engine != "claude":
+        usage: dict = {}
+        out = "".join(adapters.brain_stream(engine, arg, system, prompt, kind=kind,
+                                            ollama_host=CFG["ollama"], usage=usage))
+        _record_other(kind, engine, arg, usage)
+        return out.strip()
+    cmd = _claude_cmd(system, prompt, False, arg)
     cmd[-1:-1] = ["--output-format", "json"]
     # stdin closed: `claude -p` appends whatever it can read from stdin to the prompt
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=tempfile.gettempdir(),
@@ -754,8 +833,15 @@ def llm(prompt: str, system: str = "You are a concise assistant.", kind: str = "
 
 
 def llm_stream(prompt: str, system: str, cancelled=lambda: False, kind: str = "chat"):
-    """Yield text deltas from Claude as they arrive; kills the process if cancelled()."""
-    p = subprocess.Popen(_claude_cmd(system, prompt, True), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+    """Yield text deltas from the configured brain as they arrive; stops if cancelled()."""
+    engine, arg = brain_for(kind)
+    if engine != "claude":
+        usage: dict = {}
+        yield from adapters.brain_stream(engine, arg, system, prompt, kind=kind, ollama_host=CFG["ollama"],
+                                         usage=usage, cancelled=cancelled)
+        _record_other(kind, engine, arg, usage)
+        return
+    p = subprocess.Popen(_claude_cmd(system, prompt, True, arg), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, text=True, cwd=tempfile.gettempdir())
     try:
         for line in p.stdout:

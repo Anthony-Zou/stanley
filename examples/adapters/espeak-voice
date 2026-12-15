@@ -1,0 +1,15 @@
+#!/bin/sh
+# Smallest possible Stanley voice adapter (docs/PLUGINS.md), using espeak-ng (brew install espeak-ng).
+#
+# Stanley writes one JSON object to stdin: {"text": "...", "voice": "...", "lang": "en" | "zh"}.
+# Write WAV (or any audio ffmpeg can read) to stdout. Exit non-zero to let the next voice in the chain try.
+#
+# Install:  cp espeak-voice ~/.config/stanley/adapters/ && chmod +x ~/.config/stanley/adapters/espeak-voice
+# Use:      voice_en: "cmd:espeak-voice/en-us|Spencer"   (in a persona card, or STANLEY_TTS_VOICE)
+exec python3 -c '
+import json, subprocess, sys
+r = json.load(sys.stdin)
+voice = r.get("voice") or ("cmn" if r.get("lang") == "zh" else "en-us")
+sys.stdout.buffer.write(subprocess.run(["espeak-ng", "-v", voice, "--stdout", r["text"]],
+                                       capture_output=True, check=True).stdout)
+'

@@ -39,6 +39,32 @@ live_mod.panel_on = PANEL_FLAG.exists() and PANEL_FLAG.read_text().strip() == "1
 
 ROOT = Path(__file__).resolve().parent
 AVATAR = ROOT / "avatar"
+# Your own characters: any .vrm here shows up next to the bundled ones (outside the repo, so updates
+# never touch it). Dropping a .vrm on this Mac's page saves it here.
+CHARACTERS = Path(os.environ.get("STANLEY_CHARACTERS_DIR", str(Path.home() / ".config/stanley/characters")))
+VRM_MAX = 200 * 1024 * 1024
+
+
+def character_files() -> dict[str, Path]:
+    """name -> file for every character: the bundled ones, then yours (yours win on a name clash)."""
+    out = {f.name: f for f in (AVATAR / "models").glob("*.vrm")}
+    try:
+        out.update({f.name: f for f in CHARACTERS.glob("*.vrm") if f.is_file()})
+    except OSError:
+        pass
+    return out
+
+
+def save_character(name: str, data: bytes) -> str:
+    """Keep a dropped .vrm in CHARACTERS. VRM files are glTF binaries: they start with b'glTF'."""
+    name = re.sub(r"[^A-Za-z0-9 ._()-]", "_", Path(name).name).strip(" .") or "character.vrm"
+    if not name.lower().endswith(".vrm"):
+        raise ValueError("not a .vrm file")
+    if not data.startswith(b"glTF") or len(data) > VRM_MAX:
+        raise ValueError("not a VRM model (or larger than 200 MB)")
+    CHARACTERS.mkdir(parents=True, exist_ok=True)
+    (CHARACTERS / name).write_bytes(data)
+    return name
 PORT = int(os.environ.get("STANLEY_PORT", "7788"))
 # Phone access (docs/phone-tunnel.md): scripts/tunnel.sh forwards https://stanley.<your domain> on your
 # own server to this port on 127.0.0.1. It is opened only when a password is set, and every request
@@ -427,7 +453,12 @@ class H(BaseHTTPRequestHandler):
             import panel
             return self._json({"on": live_mod.panel_on, "personas": panel.public(), "all": panel.roster()})
         if path == "/api/models":
-            return self._json(sorted(f.name for f in (AVATAR / "models").glob("*.vrm")))
+            return self._json(sorted(character_files()))
+        if path == "/api/backends" and not self.remote:  # which AI and voices answer; this Mac only
+            import adapters
+            return self._json({"brain": ":".join(S.brain_for("live")), "panel": ":".join(S.brain_for("panel")),
+                               "adapters": adapters.list_adapters(), "characters_dir": str(CHARACTERS),
+                               "adapters_dir": str(adapters.ADAPTERS_DIR)})
         if path == "/api/access" and not self.remote:  # the phone port's access log; this Mac only
             return self._json(access_log.recent())
         if path == "/api/phone" and not self.remote:  # phone access on/off state; this Mac only
@@ -446,8 +477,17 @@ class H(BaseHTTPRequestHandler):
                                "practice": S.practice_on(),
                                "reading": S.reading(), "reading_status": reading_mod.status()})
         f = (AVATAR / (path.lstrip("/") or "index.html")).resolve()
+        if path.startswith("/models/") and not f.is_file():  # one of your own characters
+            f = character_files().get(urllib.parse.unquote(path[len("/models/"):]), f)
+            if f.is_file() and f.suffix == ".vrm":
+                f = f.resolve()
+                if f.is_relative_to(CHARACTERS.resolve()) or f.is_relative_to(AVATAR.resolve()):
+                    return self._file(f)
         if not f.is_relative_to(AVATAR.resolve()) or not f.is_file():
             return self._json({"error": "not found"}, 404)
+        return self._file(f)
+
+    def _file(self, f: Path):
         ctype = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
                  ".vrm": "model/gltf-binary"}.get(f.suffix, "application/octet-stream")
         b = f.read_bytes()
@@ -467,6 +507,14 @@ class H(BaseHTTPRequestHandler):
             return
         if self._remote_denied("POST", path):
             return
+        if path == "/api/models" and not self.remote:  # keep a dropped .vrm; this Mac's own page only
+            if int(self.headers.get("Content-Length") or 0) > VRM_MAX:
+                return self._json({"error": "larger than 200 MB"}, 413)
+            try:
+                name = save_character(urllib.parse.unquote(self.headers.get("X-Filename", "")), self._body())
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"name": name, "look": "vrm:" + name})
         if path == "/api/phone" and not self.remote:  # turn phone access on/off; this Mac's own page only
             return self._phone_switch()
         if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound

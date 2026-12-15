@@ -406,7 +406,7 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
     </div>
     <div class="tab" data-tab="look" hidden>
       <div class="group"><h3>Character</h3><div class="grid" id="looks"></div>
-        <small class="note">Drop a .vrm file on the page to try your own character (VRoid Hub and others).</small></div>
+        <small class="note">Drop a .vrm file on the page to add your own character (VRoid Hub and others); it is kept in ~/.config/stanley/characters.</small></div>
       <div class="group"><h3>Accent</h3><div class="swatches" id="accents"></div></div>
       <div class="group"><h3>Background</h3><div class="seg" id="bgs"></div></div>
     </div>
@@ -620,10 +620,24 @@ addEventListener("drop", e => {
   const doc = [...e.dataTransfer.files].find(f => /\.(pdf|docx?|html?|md|txt)$/i.test(f.name));
   if (doc) { if (appMode !== "notes") setAppMode("notes"); uploadReport(doc); return; }
   const f = [...e.dataTransfer.files].find(f => /\.vrm$/i.test(f.name)); if (!f) return;
-  const id = "drop:" + f.name;
-  if (!LOOKS[id]) { const url = URL.createObjectURL(f); addLook(id, { label: f.name.replace(/\.vrm$/i, ""), voice: FEMALE_DEFAULT, make: () => vrmAvatar(url, vrmErr) }); }
-  setLook(id);
+  dropCharacter(f);
 });
+// Your own character: on this Mac it is saved to ~/.config/stanley/characters and stays in the list;
+// where saving is not allowed (the phone) it is used for this visit only.
+async function dropCharacter(f) {
+  const label = f.name.replace(/\.vrm$/i, "");
+  try {
+    const r = await fetch("/api/models", { method: "POST", headers: { "X-Filename": encodeURIComponent(f.name) }, body: f });
+    if (r.ok) {
+      const { name, look } = await r.json();
+      if (!LOOKS[look]) addLook(look, { label, voice: FEMALE_DEFAULT, make: () => vrmAvatar("models/" + encodeURIComponent(name), vrmErr) });
+      return setLook(look);
+    }
+  } catch {}
+  const id = "drop:" + f.name;
+  if (!LOOKS[id]) { const url = URL.createObjectURL(f); addLook(id, { label, voice: FEMALE_DEFAULT, make: () => vrmAvatar(url, vrmErr) }); }
+  setLook(id);
+}
 for (const [id, hex] of Object.entries(ACCENTS)) {
   const b = document.createElement("button"); b.dataset.id = id; b.title = id; b.style.background = hex;
   b.onclick = () => setAccent(id); $("accents").append(b);
