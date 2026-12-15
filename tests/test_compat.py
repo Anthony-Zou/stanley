@@ -25,6 +25,15 @@ WIN = unittest.skipUnless(compat.IS_WIN, "Windows only")
 
 
 class Lock(unittest.TestCase):
+    def test_unlock_publishes_buffer_before_close(self):
+        path = TMP / "flush.md"
+        with path.open("a+", encoding="utf-8") as writer:
+            compat.lock(writer)
+            writer.write("# header\n")
+            compat.unlock(writer)
+            # A second handle must see the header before the first writer closes.
+            self.assertEqual(path.read_text(encoding="utf-8"), "# header\n")
+
     def test_many_writers_one_file(self):
         """append_entry's lock: 8 threads x 25 appends, each a check-then-write, never interleave."""
         f = TMP / "note.md"
