@@ -35,7 +35,7 @@ is used. Each name may start with the engine that speaks it:
 | Write | Engine |
 |---|---|
 | `Spencer` or `phonon:Spencer` | Ollama phonon (English and European languages) |
-| `kokoro:zf_046`, `kokoro:af_heart` | Kokoro (run `scripts/get-kokoro.sh` first) |
+| `kokoro:zf_046` | Kokoro (run `scripts/get-kokoro.sh` first) |
 | `Tingting` or `say:Tingting` | macOS voices (a bare name in a Chinese chain) |
 | `openai:alloy` | any OpenAI-compatible `/audio/speech` API |
 | `cmd:my-voice` or `cmd:my-voice/alice` | your own program (below); the part after `/` is passed as the voice |
