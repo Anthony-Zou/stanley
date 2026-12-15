@@ -52,7 +52,7 @@ judge and present. English, Chinese, or both in one sentence.
 
 You need a Mac with Apple Silicon and a Claude (Pro or Max) account.
 
-1. Download **Stanley-0.1.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest) and drag it into **Applications**.
+1. Download **Stanley-0.2.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest) and drag it into **Applications**.
 2. Open it. A one-time setup (5 to 15 minutes, mostly downloads) installs speech models, voices, characters, Obsidian and your vault.
 3. Sign in to Claude, allow the microphone, and hold **Space** to talk.
 

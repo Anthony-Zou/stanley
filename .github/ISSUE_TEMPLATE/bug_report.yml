@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Stanley version
-      placeholder: 0.1.0 (from the dmg, get.sh or git commit)
+      placeholder: 0.2.0 (from the dmg, get.sh or git commit)
   - type: input
     id: mac
     attributes:
