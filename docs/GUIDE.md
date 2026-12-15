@@ -150,6 +150,7 @@ the page then opens in the first tab left. `default_look` is used until you pick
 
 [docs/phone-tunnel.md](phone-tunnel.md): reach Stanley on your Mac from your phone through a server
 of your own (ssh reverse tunnel, no third-party service), behind a password.
+Who came in through it, you or bots, is in ⚙ → Access on the Mac and `scripts/access-log.sh`.
 
 ## CLI (no browser)
 

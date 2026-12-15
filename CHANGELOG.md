@@ -13,6 +13,8 @@ First public preview.
 - Setup creates the notes vault (Welcome note, Daily, Reading, Personas), indexes it with qmd, and installs Obsidian
 - English UI, prompts and notes
 - Phone access through your own server: login-only port, ssh reverse tunnel (`scripts/tunnel.sh`) and a tiny sshd gate container (`deploy/tunnel`), see `docs/phone-tunnel.md`
+- Access log of the phone address (`.state/access.jsonl`): ⚙ → Access on the Mac and `scripts/access-log.sh`; your signed-in devices are marked, everything else is a stranger
+- Phone access switch in ⚙ → Access on the Mac: turns the tunnel on or off and shows whether it is connected (Mac only, logged)
 - The picked character is kept server-side, so every device shows the same one
 - Notes: a Live switch for hands-free note taking; the screen stays awake while the mic is live
 - `.state/ui.json`: hide tabs or characters, set the default character, rename characters
