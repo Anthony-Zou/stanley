@@ -16,7 +16,7 @@ git clone https://github.com/Anthony-Zou/stanley.git
 cd stanley
 ./install.sh
 export STANLEY_VAULT_DIR=/tmp/stanley-dev-vault   # keeps your real notes out of dev runs
-./up.sh ~/some/project                            # opens http://localhost:7788
+./up.sh                                           # opens http://localhost:7788 (settings can live in a local .env)
 ./down.sh                                         # stops it
 ```
 
@@ -34,6 +34,8 @@ You need an Apple Silicon Mac. There is no build step: the page is plain HTML + 
 - If you change how notes are written, update [docs/spec/v0.1](docs/spec/v0.1/) and the example vault in the same pull request.
 - Only add `.vrm` models that may be redistributed, and list each one in [avatar/models/LICENSES.md](avatar/models/LICENSES.md).
 - English for code, UI, prompts and docs. Chinese appears only as speech data (what people say).
+- Stanley is a digital twin, not an agent front end: it never types into a terminal and its Claude calls run with no tools. Changes that add command or tool access will not be merged.
+- The phone port only serves routes on the allowlist in `server.py`. Add a route there only if it is safe to reach from the internet behind the login.
 - `main` is protected: every change goes through a pull request and a maintainer review.
 
 ## Code of conduct

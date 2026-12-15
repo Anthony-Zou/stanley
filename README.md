@@ -16,9 +16,9 @@
 
 <br><br>
 
-<img src="docs/ui/demo.gif" width="100%" alt="Demo: say a take while reading a report, ask the character a question, get a one-pager saved to Obsidian">
+<img src="docs/ui/demo.gif" width="100%" alt="Demo: say a take while reading a report, ask your twin a question, get a one-pager saved to Obsidian">
 
-<sub>Read a report → say your take → ask a question out loud → <b>Done reading</b> writes the one-pager into Obsidian.</sub>
+<sub>Read a report → say your take in Notes → ask your twin out loud → <b>Done reading</b> writes the one-pager into Obsidian.</sub>
 
 </div>
 
@@ -47,8 +47,8 @@ in the browser. Swap characters, colours and backgrounds in a click, or drop you
 <td width="33%" valign="top">
 
 ### 🎙 A voice
-Hold <kbd>Space</kbd> or go hands-free. **whisper.cpp large-v3-turbo** transcribes English, Chinese or
-both mixed, **on your Mac**. Replies are spoken by local voices (Ollama phonon, Kokoro, macOS).
+Hold <kbd>Space</kbd>, go hands-free, or switch Notes to **Live** and just think out loud.
+**whisper.cpp large-v3-turbo** transcribes English, Chinese or both mixed, **on your Mac**. Replies are spoken by local voices (Ollama phonon, Kokoro, macOS).
 
 </td>
 <td width="33%" valign="top">
@@ -166,7 +166,7 @@ to allow it once under **System Settings → Privacy & Security → Open Anyway*
 |---|---|
 | **Stanley** | Live, hands-free conversation with your character; interrupt any time |
 | **Panel** | Several characters think through your question from different angles |
-| **Notes** | Only listens and writes. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
+| **Notes** | Only listens and writes; *Live* keeps it listening hands-free. *Sort my day* splits the day into topics; *Done reading* writes the one-pager |
 | **Practice** | Pitch, take follow-up questions, get a coaching card |
 
 Full feature guide and configuration: **[docs/GUIDE.md](docs/GUIDE.md)**
@@ -181,9 +181,21 @@ note types and line grammar, persona packs, and plugin hooks. See
 ## ✦ Private by design
 
 - 🎙 Audio is transcribed on your machine. Recordings are deleted after 7 days (kept only in practice mode).
-- 📁 Notes are plain markdown in a folder you choose. Nothing is uploaded except what Stanley answers (to Claude, with no tools).
+- 📁 Notes are plain markdown in a folder you choose. The only text that leaves your Mac is what Stanley needs to reply or write a one-pager, sent to Claude with no tools.
 - 📱 Optional phone access through a server you own, behind a password: [docs/phone-tunnel.md](docs/phone-tunnel.md).
 - 📊 Usage and cost of every Claude call is logged locally (`.state/usage.jsonl`) and shown on the page.
+
+## ✦ Where it's going
+
+Stanley is **local-first**. Your computer is the brain and the memory; other devices are a face and
+a pair of ears that talk to it.
+
+| Layer | What lives there | Status |
+|---|---|---|
+| **Private** | Raw notes, recordings, your vault. Never leaves your machine. | ✅ today |
+| **Phone** | The same character on your phone, through a server you own, behind a password. | ✅ today ([guide](docs/phone-tunnel.md)) |
+| **Sync** | Your persona, memory summaries and takes across your own devices, end-to-end encrypted; a server only relays. | 🧭 planned |
+| **Connect** | An opt-in public persona card others can talk to, sharing only what you choose. | 🧭 planned |
 
 ## ✦ Built on
 
