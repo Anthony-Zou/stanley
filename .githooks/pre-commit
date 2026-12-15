@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+git diff --cached --check
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+sh "$snapshot/scripts/check.sh" offline

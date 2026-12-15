@@ -1,3 +1,18 @@
+## Try decision memory locally
+
+Download this branch with **Code → Download ZIP** and extract it. With Python 3.12 installed,
+open **Preview.command** on macOS or run `python3 preview_decisions.py` from the extracted folder
+(Windows: `py -3.12 preview_decisions.py`). No API key or microphone required.
+Choose **New decision → Preview → Confirm & save**. Reopen **Review** to record a change.
+**History** keeps earlier reasons. Stop the preview with Ctrl+C. Files persist in
+`~/Stanley Decision Preview/Decisions`, separate from your regular vault.
+
+In the full app, use the bookmark button on localhost or **Draft decision** under your own
+chat message. This preview records explicit choices. It does not infer decisions from a conversation.
+For existing installations, run `python3 retrieval.py "/path/to/your/Stanley-vault"` to initialize
+the scoped local search index before using chat retrieval. This indexes the selected folder locally.
+Release links below still point to the stable app.
+
 <div align="center">
 
 <img src="docs/ui/hero.jpg" alt="Stanley: your digital twin, with a face, a voice and a memory" width="100%">

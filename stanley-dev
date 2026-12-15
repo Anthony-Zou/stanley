@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Local task queue. Workers are owners, never commands from a task file."""
+import argparse
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import uuid
+
+ROOT = Path(__file__).resolve().parent
+STORE = ROOT / ".stanley-dev"
+
+
+def git(*args, cwd=ROOT):
+    return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+
+
+def validate(key):
+    if not re.fullmatch("[A-Z][A-Z0-9]{1,15}", key):
+        raise SystemExit("Use a task ID such as S02")
+    return key
+
+
+def record(task, action, **fields):
+    event = dict(time=dt.datetime.now(dt.timezone.utc).isoformat(), action=action, **fields)
+    with (STORE / (task["id"] + ".jsonl")).open("a", encoding="utf8") as out:
+        out.write(json.dumps(event, ensure_ascii=False) + "\n")
+        out.flush()
+        os.fsync(out.fileno())
+    task.update(event)
+
+
+def load():
+    tasks = {}
+    for path in sorted(STORE.glob("*.jsonl")):
+        state = {}
+        for line in path.read_text().splitlines():
+            event = json.loads(line)
+            state.update(event)
+            if event["action"] == "finished-check":
+                state.setdefault("checks", {})[state["suite"]] = event
+        tasks[path.stem] = state
+    return tasks
+
+
+def board(tasks):
+    rows = ["# Stanley · Development", "", "| ID | Owner | State | Task | Checks at tested revision |",
+            "|---|---|---|---|---|"]
+    for key, t in sorted(tasks.items()):
+        status = t["state"]
+        if "work" in t:
+            wd = ROOT / t["work"]
+            if not wd.exists():
+                status = "workspace missing"
+            elif git("status", "--porcelain", cwd=wd) or git("rev-parse", "HEAD", cwd=wd) != t.get("sha"):
+                status = "changed"
+        label = t["title"].replace("|", "／").replace("\n", " ")
+        link = " · ".join(f"[{suite} {event['state']}]({event['log']})"
+                          for suite, event in sorted(t.get("checks", {}).items())
+                          if event["sha"] == t.get("sha")) or "—"
+        rows.append(f"| [{key}]({key}.jsonl) | {t['owner']} | {status} | {label} | {link} |")
+    contents = "\n".join(rows) + "\n"
+    (STORE / "STATUS.md").write_text(contents, encoding="utf8")
+    return contents
+
+
+def execute(a, tasks):
+    if a.command in ("plan", "status"):
+        print(board(tasks))
+        return 0
+    key = validate(a.id)
+    if a.command == "add":
+        if key in tasks:
+            raise SystemExit("Duplicate ID")
+        t = tasks[key] = {"id": key}
+        record(t, "created", id=key, title=a.title, owner=a.owner, state="ready")
+        return 0
+    if key not in tasks:
+        raise SystemExit("Unknown task")
+    t = tasks[key]
+    if a.command == "history":
+        print((STORE / (key + ".jsonl")).read_text())
+        return 0
+    if a.command == "assign":
+        record(t, "assigned", owner=a.owner)
+        return 0
+    if a.command == "start":
+        if "work" in t or git("status", "--porcelain"):
+            raise SystemExit("Already started or main workspace has uncommitted changes")
+        base = git("rev-parse", "HEAD")
+        work = ".stanley-dev/work/" + key
+        branch = "task/" + key
+        git("worktree", "add", "-b", branch, work, base)
+        record(t, "started", state="active", work=work, branch=branch, base=base, sha=base)
+        print(ROOT / work)
+        return 0
+    if "work" not in t:
+        raise SystemExit("Start this task first")
+    wd = ROOT / t["work"]
+    sha = git("rev-parse", "HEAD", cwd=wd)
+    if git("branch", "--show-current", cwd=wd) != t["branch"] or git("status", "--porcelain", cwd=wd):
+        raise SystemExit("Use the assigned branch and commit your changes before verification")
+    if a.command == "review":
+        print(git("diff", "--stat", t["base"], sha, cwd=wd))
+        print(git("log", "--oneline", t["base"] + ".." + sha, cwd=wd))
+        if sha != t["sha"] or t["state"] not in ("offline-pass", "full-pass"):
+            raise SystemExit("Current revision has no passing check")
+        if sha == t["base"]:
+            raise SystemExit("No change to review")
+        for event in t.get("checks", {}).values():
+            if event["sha"] == sha:
+                if hashlib.sha256((STORE / event["log"]).read_bytes()).hexdigest() != event["sha256"]:
+                    raise SystemExit("Log digest mismatch")
+                if event["exit_code"]:
+                    print("Unresolved check:", event["log"])
+        record(t, "review-prepared", revision=sha, evidence=t["log"])
+        print("Ready for human review only. No merge or release.")
+        return 0
+    run = key + "-" + uuid.uuid4().hex[:12]
+    log = STORE / (run + ".log")
+    suite = a.suite + ("+qmd" if a.with_qmd else "")
+    record(t, "started-check", state="running", sha=sha, suite=suite, log=log.name,
+           runner=sys.executable, version=sys.version.split()[0])
+    with log.open("xb") as out:
+        try:
+            result = subprocess.run(["sh", "scripts/check.sh", "all" if a.suite == "full" else "offline"], cwd=wd,
+                                    env={"PATH": os.environ["PATH"], "PYTHON": sys.executable},
+                                    stdout=out, stderr=subprocess.STDOUT, timeout=240)
+            code = result.returncode
+            if code == 0 and a.with_qmd:
+                code = subprocess.run(["sh", "scripts/test-qmd.sh"], cwd=wd,
+                                      env={"PATH": os.environ["PATH"], "PYTHON": sys.executable},
+                                      stdout=out, stderr=subprocess.STDOUT, timeout=180).returncode
+        except subprocess.TimeoutExpired:
+            code = 124
+    if git("rev-parse", "HEAD", cwd=wd) != sha or git("status", "--porcelain", cwd=wd):
+        code = 125
+    record(t, "finished-check", state="failed" if code else a.suite + "-pass",
+           exit_code=code, sha=sha, log=log.name, sha256=hashlib.sha256(log.read_bytes()).hexdigest())
+    print(log)
+    print(log.read_text(errors="replace")[-600:])
+    return code
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("plan", "status", "add", "assign", "start", "run", "test", "history", "review"):
+        p = commands.add_parser(name)
+        if name not in ("status", "plan"):
+            p.add_argument("id")
+        if name in ("add", "assign"):
+            p.add_argument("owner", choices=["codex", "claude", "gemini", "anthony"])
+        if name == "add":
+            p.add_argument("title")
+        if name in ("test", "run"):
+            p.add_argument("--with-qmd", action="store_true")
+            p.add_argument("--suite", choices=["offline", "full"], default="offline")
+    a = parser.parse_args()
+    if git("rev-parse", "--git-dir") != ".git":
+        raise SystemExit("Run from the main development checkout")
+    STORE.mkdir(mode=0o700, exist_ok=True)
+    with (STORE / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        tasks = load()
+        try:
+            return execute(a, tasks)
+        finally:
+            board(tasks)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

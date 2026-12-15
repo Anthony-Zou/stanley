@@ -17,6 +17,7 @@ import urllib.request
 
 import compat
 import stanley as S
+import retrieval
 
 MAX_HISTORY = 24
 SYSTEM = (
@@ -127,8 +128,19 @@ def frontmatter_summary(d: dt.date) -> str:
     f = S.note_path(d)
     if not f.exists():
         return ""
-    m = re.search(r'^summary:\s*"?(.*?)"?\s*$', f.read_text(encoding="utf-8"), re.M)
-    return m.group(1).strip() if m else ""
+    # Stanley writes a single-line scalar. Never treat body text as memory.
+    lines = f.read_text(encoding="utf-8-sig").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ""
+    summary = ""
+    for line in lines[1:]:
+        if line.rstrip() == "---":
+            return summary
+        if line.startswith("summary:"):
+            summary = line[len("summary:"):].strip()
+            if len(summary) >= 2 and summary[0] == summary[-1] and summary[0] in ("'", '"'):
+                summary = summary[1:-1].strip()
+    return ""
 
 
 _summarized: set = set()
@@ -172,17 +184,12 @@ def memory_context(query: str) -> str:
     if corr.exists():
         parts.append("Corrections the user made before (always respect these):\n"
                      + corr.read_text(encoding="utf-8")[-1500:])
-    try:
-        r = subprocess.run([*compat.tool("qmd"), "search", query, "-n", "4", "--json"], capture_output=True,
-                           text=True, timeout=3)
-        hits = json.loads(r.stdout or "[]")
-        today = dt.date.today().isoformat()
-        notes = [f"- {h['title']}: " + re.sub(r"@@.*?@@[^\n]*\n", "", h.get("snippet", "")).replace("\n", " ")[:300]
-                 for h in hits if today not in h.get("file", "")]
-        if notes:
-            parts.append("Possibly relevant notes from the vault:\n" + "\n".join(notes[:3]))
-    except Exception:
-        pass
+    status, notes = retrieval.search(S.VAULT, query)
+    if status not in ("hit", "empty"):
+        print(f"Memory search: {status}; title fallback only", flush=True)
+    if notes:
+        label = "Relevant vault excerpts" if status == "hit" else "Matching filenames only (contents unknown)"
+        parts.append(label + ":\n" + "\n".join(notes))
     return "\n\n".join(parts)
 
 
@@ -193,7 +200,10 @@ def refresh_index() -> None:
     global _last_index
     if time.time() - _last_index > 60:
         _last_index = time.time()
-        subprocess.run([*compat.tool("qmd"), "update"], capture_output=True, timeout=60)
+        try:
+            retrieval.refresh(S.VAULT)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(f"Memory refresh failed: {type(error).__name__}", flush=True)
 
 
 def respond(text: str, broadcast, cache_audio) -> None:

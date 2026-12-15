@@ -220,25 +220,9 @@ if ($LASTEXITCODE -ne 0) { throw "could not create the vault in $Vault" }
 Ok "vault: $Vault (Daily, Reading, Personas, People, Welcome note)"
 
 if (Has 'qmd') {
-    # register the vault with qmd unless a collection already points at this folder
-    $vaultFull = [IO.Path]::GetFullPath($Vault).TrimEnd('\')
-    $names = @(); $has = $null
-    foreach ($line in (Quiet qmd collection list)) {
-        if ($line -match '^(\S+) \(qmd://') {
-            $c = $Matches[1]; $names += $c
-            $show = (Quiet qmd collection show $c) | Where-Object { $_ -match '^\s*Path:\s*(.+)$' } | Select-Object -First 1
-            if ($show -and ($show -match '^\s*Path:\s*(.+)$')) {
-                $p = $Matches[1].Trim()
-                try { if ([IO.Path]::GetFullPath($p).TrimEnd('\') -ieq $vaultFull) { $has = $c } } catch { }
-            }
-        }
-    }
-    if (-not $has) {
-        $name = 'vault'; if ($names -contains 'vault') { $name = 'stanley-vault' }
-        Quiet qmd collection add $Vault --name $name | Out-Null
-    }
-    Quiet qmd update | Out-Null
-    Ok 'qmd search over the vault'
+    & $VPy (Join-Path $Dir 'retrieval.py') $Vault
+    if ($LASTEXITCODE -eq 0) { Ok 'dedicated qmd search over the vault' }
+    else { Warn 'qmd setup failed; Stanley will search note titles only' }
 }
 
 if (Want 'obsidian') {

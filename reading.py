@@ -34,6 +34,7 @@ PROMPT_CHARS = 24_000        # report text sent with "Done reading"
 # Line grammar: docs/spec/v0.1/vault.md. The Chinese markers are what Stanley wrote before 0.1 went English
 # (我的判断 = My take, 智库·X = Panel · X); they are still read so older vaults keep working.
 JUDGMENT = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:My take: |我的判断：)(.+?)(?: \(\[\[[^\]]+\]\]\))?$", re.M)
+QUESTION = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:My question: |我的问题：)(.+?)(?: \(\[\[[^\]]+\]\]\))?$", re.M)
 PANEL_LINE = re.compile(r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:Panel · |智库·)(\S+?)(?:: |：)(.+)$", re.M)
 DISCUSSED = re.compile(r"^<!-- discussed (\d{4}-\d\d-\d\d \d\d:\d\d) -->$", re.M)
 
@@ -178,7 +179,7 @@ def excerpts(text: str, query: str, k: int = 4, size: int = 900) -> list[str]:
 
 # ------------------------------------------------------------------ your words vs. the report ----
 SENT_SPLIT = re.compile(r"(?<=[.!?。！？])\s+|(?<=[。！？])")
-LABEL = re.compile(r"^\s*(\d+)\s*[|｜:：]\s*(SOURCE|TAKE|QUESTION|OTHER)", re.M | re.I)
+LABEL = re.compile(r"^[ \t]*(\d+)[ \t]*[|｜:：][ \t]*(SOURCE|TAKE|QUESTION|OTHER|UNKNOWN)[ \t]*$", re.M | re.I)
 CLASSIFY = """{user} is reading a report. Most of the time they read the report out loud word for word, and now
 and then they add words of their own. Below is the speech-to-text transcript, split into numbered sentences.
 Give each sentence one label:
@@ -195,7 +196,7 @@ Rules:
 - Report text itself often uses we / our / you / I ("We recommend…", "In our experience…"): that is the
   author speaking, label it SOURCE.
 - A sentence starting with So / Okay is not a take by itself; restating the report is still SOURCE.
-- When unsure, label SOURCE. Better to miss a take than to label report text as a take.
+- When unsure, label UNKNOWN for later review. Better to miss a take than to label report text as a take.
 - Sentences may be in English, Chinese or a mix.
 
 {lines}
@@ -204,20 +205,27 @@ Output one line per sentence as "number|LABEL" and nothing else."""
 
 
 def sentences(text: str) -> list[str]:
-    out: list[str] = []
-    for piece in SENT_SPLIT.split(text.strip()):
-        piece = piece.strip()
-        if not piece:
-            continue
-        if out and len(re.sub(r"\W", "", piece)) < 6:  # "Next." "Okay," glued to its neighbour
-            out[-1] += " " + piece
-        else:
-            out.append(piece)
-    return out
+    return [piece.strip() for piece in SENT_SPLIT.split(text.strip()) if piece.strip()]
 
 
-def classify(texts: list[str], chunk: int = 80) -> list[list[tuple[str, str]]]:
-    """For each text: [(sentence, label)], label in SOURCE / TAKE / QUESTION / OTHER. Unlabelled = SOURCE."""
+KINDS = {"TAKE": "My take", "QUESTION": "My question", "UNKNOWN": "Needs review"}
+
+
+def imported_lines(title):
+    original = source_file(title)
+    if not original.exists():
+        return set()
+    body = original.read_text(encoding="utf-8").split("\n---\n", 1)[-1]
+    return {normalize(piece) for piece in sentences(body)}
+
+
+def normalize(text):
+    return re.sub(r"\s+", "", text.casefold()).rstrip(".。!?！？")
+
+
+def classify(texts: list[str], chunk: int = 80, *, title: str = "") -> list[list[tuple[str, str]]]:
+    """Missing and conflicting labels are pending review, never attributed."""
+    original = imported_lines(title) if title else set()
     flat = [(i, s) for i, t in enumerate(texts) for s in sentences(t)]
     labels: dict[int, str] = {}
 
@@ -227,23 +235,29 @@ def classify(texts: list[str], chunk: int = 80) -> list[list[tuple[str, str]]]:
         try:
             out = S.llm(CLASSIFY.format(user=S.CFG["user"], lines=lines),
                         "Output only the labels, in the requested format.", kind="classify")
-            labels.update({int(n) - 1: lab.upper() for n, lab in LABEL.findall(out)})
-        except Exception as e:  # unlabelled sentences count as the report: never a false "My take"
-            print("classify failed:", e)
+            for n, lab in LABEL.findall(out):
+                index = int(n) - 1
+                if start <= index < start + len(part):
+                    labels[index] = lab.upper() if index not in labels else "UNKNOWN"
+        except Exception as error:
+            print("classify failed:", type(error).__name__)
     with ThreadPoolExecutor(4) as ex:
         list(ex.map(run, range(0, len(flat), chunk)))
     res: list[list[tuple[str, str]]] = [[] for _ in texts]
     for k, (i, s) in enumerate(flat):
-        res[i].append((s, labels.get(k, "SOURCE")))
+        lab = labels.get(k, "UNKNOWN")
+        if normalize(s) in original:
+            lab = "SOURCE"
+        res[i].append((s, lab))
     return res
 
 
 def log_spoken(text: str, when, title: str) -> int:
-    """After a spoken note: keep only your own remarks as "My take" / "My question" in the reading note."""
+    """Save attributed remarks and flag uncertain sentences separately."""
     n = 0
-    for s, lab in classify([text])[0]:
-        if lab in ("TAKE", "QUESTION"):
-            n += S.add_judgment(title, s, when, "My take" if lab == "TAKE" else "My question")
+    for s, lab in classify([text], title=title)[0]:
+        if lab in KINDS:
+            n += S.add_judgment(title, s, when, KINDS[lab])
     return n
 
 
@@ -304,6 +318,10 @@ PROMPT = """Report: “{title}”{source}
 {user}'s takes while reading (in order; this is the backbone):
 {judgments}
 
+Open questions, never facts or decisions. They will be appended verbatim by the app.
+Do not repeat or answer them in this brief:
+{questions}
+
 What the panel added (secondary; use only what is valuable):
 {panel}
 
@@ -336,22 +354,42 @@ def finish() -> tuple[Path, str]:
         raise RuntimeError("First set what you are reading")
     body = f.read_text(encoding="utf-8")
     js = judgments(body)
-    if not js and not report_text(r["title"]):
+    questions = list(dict.fromkeys(q.strip() for _, q in QUESTION.findall(body)))
+    text = report_text(r["title"])
+    if not js and not text and not questions:
         raise RuntimeError("Nothing yet: read a section, or say a sentence or two of your own view")
     panel = [f"- {label}: {t}" for _, label, t in PANEL_LINE.findall(body)]
-    text = report_text(r["title"])
     if len(text) > PROMPT_CHARS:  # the opening (summary) + the passages your judgments point to
-        rest = excerpts(text[4000:], " ".join(js), k=12, size=1500)
+        rest = excerpts(text[4000:], " ".join(js + questions), k=12, size=1500)
         text = text[:4000] + "\n…\n" + "\n…\n".join(rest)
-    out = S.llm(PROMPT.format(title=r["title"], user=S.CFG["user"],
-                              source=f" (source: {r['source']})" if r.get("source") else "", lang=S.out_lang(),
-                              judgments="\n".join(f"{i}. {j}" for i, j in enumerate(js, 1)) or "(No takes this time, only the report read out loud. Base the one-pager on the report and do not invent my views.)",
-                              panel="\n".join(panel[-30:]) or "(none)",
-                              report=text[:PROMPT_CHARS + 2000] or "(report text not imported)"),
-                system=SYSTEM.format(user=S.CFG["user"]), kind="reading")
-    out = out.strip()
-    out = out[out.find("## "):] if "## " in out else out
-    out = re.split(r"\n-{3,}\s*\n", out)[0].strip()  # drop any note the model adds after a rule
+    if js or text:
+        out = S.llm(PROMPT.format(title=r["title"], user=S.CFG["user"],
+                                  source=f" (source: {r['source']})" if r.get("source") else "", lang=S.out_lang(),
+                                  judgments="\n".join(f"{i}. {j}" for i, j in enumerate(js, 1)) or "(No takes this time, only the report read out loud. Base the one-pager on the report and do not invent my views.)",
+                                  questions="\n".join(questions) or "(none)",
+                                  panel="\n".join(panel[-30:]) or "(none)",
+                                  report=text[:PROMPT_CHARS + 2000] or "(report text not imported)"),
+                    system=SYSTEM.format(user=S.CFG["user"]), kind="reading")
+        out = out.strip()
+        out = out[out.find("## "):] if "## " in out else out
+        out = re.split(r"\n-{3,}\s*\n", out)[0].strip()  # drop any note the model adds after a rule
+    else:
+        if "Simplified Chinese" in S.out_lang() or re.search(r"[一-鿿]", questions[0]):
+            out = ("## 行业变化\n- 暂无原文。\n\n## 对客户或业务的影响\n- 暂无个人判断。"
+                   "\n\n## 可以试的一个小想法\n- 先找一份能回答第一个问题的资料。\n\n## 还要核实的")
+        else:
+            out = ("## What is changing in this industry\n- No source yet."
+                   "\n\n## What it means for our customers or business\n- No personal takes yet."
+                   "\n\n## One small idea to try\n- Find a source for the first open question."
+                   "\n\n## Still to verify")
+    if questions:
+        # Vault v0.1 locates translated sections by position, not heading text.
+        headings = list(re.finditer(r"^## .+$", out, re.M))
+        if len(headings) < 4 and not re.search(r"^## (Still to verify|还要核实的|待核实)$", out, re.M | re.I):
+            out += "\n\n## Still to verify"
+        existing = {line.removeprefix("- ").strip().strip('"') for line in out.split("## ")[-1].splitlines()}
+        out += "\n" + "\n".join(f'- "{q}"' for q in questions if q not in existing)
+        out = out.strip()
     now = dt.datetime.now()
     one = onepager_file(r["title"])
     one.write_text(
