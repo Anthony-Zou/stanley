@@ -29,6 +29,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import access_log
 import live as live_mod
 import reading as reading_mod
 import stanley as S
@@ -294,7 +295,25 @@ class H(BaseHTTPRequestHandler):
                 return True
         return False
 
+    def send_response(self, code, message=None):
+        if self.remote:  # every answer on the phone port goes into the access log (.state/access.jsonl)
+            try:
+                self._log_access(code)
+            except Exception:
+                pass
+        super().send_response(code, message)
+
+    def _log_access(self, code: int) -> None:
+        path, method = self.path.split("?", 1)[0], self.command
+        if method == "POST" and path == "/login" and code in (303, 401):
+            result = "login-ok" if code == 303 else "wrong-password"
+        else:
+            result = {401: "no-login", 403: "blocked-origin", 404: "not-found", 429: "locked"}.get(code)
+            result = result or ("error" if code >= 500 else "login-page" if getattr(self, "_login_shown", False) else "ok")
+        access_log.record(client_ip(self), self.headers.get("User-Agent", ""), method, path, result)
+
     def _login_page(self, msg: str = "", code: int = 200):
+        self._login_shown = True
         b = (LOGIN_PAGE % msg).encode()
         self.send_response(code)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -392,6 +411,8 @@ class H(BaseHTTPRequestHandler):
             return self._json({"on": live_mod.panel_on, "personas": panel.public(), "all": panel.roster()})
         if path == "/api/models":
             return self._json(sorted(f.name for f in (AVATAR / "models").glob("*.vrm")))
+        if path == "/api/access" and not self.remote:  # the phone port's access log; this Mac only
+            return self._json(access_log.recent())
         if path == "/api/ui":  # personal interface choices (.state/ui.json), see docs/GUIDE.md
             f = S.STATE_DIR / "ui.json"
             try:

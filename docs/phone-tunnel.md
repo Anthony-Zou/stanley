@@ -37,4 +37,17 @@ take a minute while the proxy gets a certificate.
   port is not opened at all.
 - While the Mac sleeps the phone gets an error page (502).
 
+## Access log
+
+Every request that comes in through the phone address is written to `.state/access.jsonl`
+(readable only by you): time, address, device and browser, what was asked for, and the result
+(signed in, wrong password, locked out, not signed in, blocked, not found). Passwords, cookies and
+request bodies are never logged. Routine requests of a signed-in device are kept at most once per
+10 minutes. Addresses that signed in with your password are marked **you**; everything else is a
+stranger, most likely a bot scanning the internet. The log keeps 30 days (at most 5000 lines).
+
+See it on the Mac in ⚙ → **Access** (the tab only exists on the Mac's own page, never through the
+phone address), or in Terminal: `scripts/access-log.sh` (last 50), `scripts/access-log.sh 200`,
+`scripts/access-log.sh -f` (follow live).
+
 `scripts/tunnel.sh status | logs | uninstall` shows the state, the log, or removes the tunnel.

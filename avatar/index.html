@@ -231,6 +231,10 @@
   table.usage th { text-align:right; font-weight:500; color:var(--text-3); padding:4px 0; font-size:11.5px; }
   table.usage th:first-child, table.usage td:first-child { text-align:left; }
   table.usage td { text-align:right; padding:6px 0; border-top:1px solid var(--border); }
+  table.access td, table.access th { text-align:left !important; padding-right:8px; white-space:nowrap; }
+  table.access tr.bad td { color:#ff8a80; }
+  table.access tr.stranger td:nth-child(2) { color:var(--text-3); }
+  table.access tr.you td:nth-child(2) { color:var(--listen); }
 
   /* transcript */
   #logList { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px; }
@@ -364,6 +368,7 @@
     <button role="tab" data-tab="table">Panel</button>
     <button role="tab" data-tab="look">Look</button>
     <button role="tab" data-tab="usage">Usage</button>
+    <button role="tab" data-tab="access" hidden>Access</button>
   </div>
   <div class="body">
     <div class="tab" data-tab="talk">
@@ -406,6 +411,9 @@
     </div>
     <div class="tab" data-tab="usage" hidden>
       <div class="group" id="usage"></div>
+    </div>
+    <div class="tab" data-tab="access" hidden>
+      <div class="group" id="access"></div>
     </div>
   </div>
 </aside>
@@ -513,6 +521,25 @@ function placePlates() {
   }
 }
 
+/* ---------------- settings: access log of the phone port (only on this Mac's own page) ---------------- */
+const RESULT = { ok:"ok", "login-page":"login page", "login-ok":"signed in", "wrong-password":"wrong password",
+  locked:"locked out", "no-login":"not signed in", "blocked-origin":"blocked (other site)", "not-found":"not found", error:"error" };
+async function showAccess() {
+  const r = await fetch("/api/access").catch(() => null);
+  if (!r || !r.ok) return;  // phone port: no such thing
+  document.querySelector('#settings .tabs button[data-tab="access"]').hidden = false;
+  const a = await r.json(), s = a.summary;
+  const rows = a.rows.map(e => {
+    const bad = ["wrong-password", "locked"].includes(e.result), cls = `${bad ? "bad" : ""} ${e.you ? "you" : "stranger"}`;
+    const t = new Date(e.time), when = t.toDateString() === new Date().toDateString() ? t.toLocaleTimeString() : t.toLocaleString();
+    return `<tr class="${cls}"><td>${esc(when)}</td><td>${e.you ? "you" : "stranger"} · ${esc(e.ip)}</td><td>${esc(e.agent)}</td><td>${esc(e.req)}</td><td>${esc(RESULT[e.result] || e.result)}</td></tr>`;
+  }).join("");
+  $("access").innerHTML = `<div class="stat"><div><b>${s.logins}</b><span>Sign-ins today</span></div><div><b>${s.failed}</b><span>Wrong passwords today</span></div><div><b>${s.strangers}</b><span>Unknown addresses today</span></div></div>`
+    + (rows ? `<div style="overflow-x:auto"><table class="usage access"><tr><th>Time</th><th>Who</th><th>Device</th><th>Request</th><th>Result</th></tr>${rows}</table></div>`
+            : `<small class="note">Nobody has reached the phone address yet.</small>`)
+    + `<small class="note">Requests that came through the phone address. "you" = an address that has signed in with your password; anything else is most likely a bot. Wrong passwords are in red. Terminal: scripts/access-log.sh</small>`;
+}
+
 /* ---------------- settings: usage, members, looks, theme ---------------- */
 const KIND = { live:"Stanley chat", panel:"Panel", summary:"Daily summary", "persona-memory":"Persona memory", practice:"Practice report", chat:"Chat", other:"Other" };
 async function showUsage() {
@@ -609,7 +636,7 @@ function openSheet(id, tab, force = false) {
     if (s === "settings" || s === "log") $(s === "settings" ? "gear" : "logBtn").setAttribute("aria-expanded", String(open));
   }
   if (tab) showTab(tab);
-  if (id === "settings" && !$("settings").hidden) showUsage();
+  if (id === "settings" && !$("settings").hidden) { showUsage(); showAccess(); }
 }
 function showTab(t) {
   document.querySelectorAll("#settings .tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
