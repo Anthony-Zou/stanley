@@ -1,7 +1,7 @@
-<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<title>Stanley · 一段话的复述练习</title>
+<title>Teach it back · Stanley</title>
 <style>
 *{box-sizing:border-box}body{background:#f5f3ed;color:#183f39;margin:auto;width:min(92%,750px);font:16px/1.75 system-ui,sans-serif;padding:5vh 0}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{font: bold 28px Georgia;letter-spacing:-1px}small,footer{font:14px/1.7 system-ui;color:#526c65;letter-spacing:0}main{margin:24px 0;background:#fff;border:1px solid #dce3dd;border-radius:20px;padding:clamp(18px,5vw,40px);box-shadow:0 12px 40px #183f3908}h1{font-size:clamp(23px,4vw,30px);margin:8px 0}p{margin:9px 0 16px}label{font-weight:600;display:block;margin:16px 0}textarea,input,button{font:inherit;color:inherit;border:1px solid #acc0b6;border-radius:10px;background:white;padding:9px 14px}textarea,input{width:100%;font-weight:400;margin-top:6px}textarea{resize:vertical;display:block}button{cursor:pointer;font-weight:600}button:first-child{background:#185c4f;color:#fff}button:hover{box-shadow:0 0 0 3px #efc86d}nav{justify-content:flex-start;margin-top:24px}blockquote{background:#f1f6f3;border-left:4px solid #218674;margin:12px 0;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere}#err{color:#933608}progress{width:100%;height:6px;accent-color:#185c4f}summary{cursor:pointer}h2{font-size:17px;margin-bottom:0}
 #page>div{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}
@@ -9,17 +9,17 @@
 #page>div button{padding:5px 10px}
 button[aria-pressed=true]{background:#185c4f;color:white}
 </style>
-<header>Stanley <small>学习手记　/　L01</small></header>
+<header>Stanley <small>Teach it back</small></header>
 <main><small id="step"></small><progress max="5" value="1"></progress><h1 tabindex="-1"></h1><div id="page"></div><div id="err" role="alert"></div><nav></nav></main>
-<footer>本页离线运行，不调用模型。内容仅在当前页面中保留，刷新会清空。下载的练习文件包含明文原文和回答，请妥善保管。</footer>
+<footer>This exercise runs locally without an AI model. Refreshing clears your work. Download your exercise to keep it. The file contains the passage and your answers in plain text. Keep it private.</footer>
 <script>
 'use strict'
 if (!['http://localhost:7788','http://127.0.0.1:7788'].includes(location.origin) || window.top!==window) {
- document.body.textContent='请在本机 Stanley 中打开复述练习。'
+ document.body.textContent='Open this exercise in Stanley on your computer.'
  throw new Error('Local Stanley only')
 }
 const $=s=>document.querySelector(s)
-let card={}, sample='商店在五月降价。六月销售额比五月增加了 20%。同期还上线了新的广告。'
+let card={}, sample='A store cut its prices in May. Sales in June were 20% higher than in May. The store also launched a new advertising campaign in June.'
 function day(){
  const d=new Date()
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -29,7 +29,7 @@ function add(tag,text,parent=$('#page')){
 }
 function button(text,fn){add('button',text,$('nav')).onclick=fn}
 function screen(i,title){
- $('#step').textContent='练习　'+i+' / 5';$('progress').value=i
+ $('#step').textContent='Step '+i+' / 5';$('progress').value=i
  $('h1').textContent=title;$('#page').replaceChildren();$('nav').replaceChildren();$('#err').textContent=''
  $('h1').focus()
 }
@@ -38,67 +38,67 @@ function field(label,value='',rows=3){
 }
 function error(text){$('#err').textContent=text}
 function need(...elements){
- for(const e of elements)if(!e.value.trim()||e.value.length>4000){error('请填写这项内容，最多 4000 个字符。');e.focus();return false}
+ for(const e of elements)if(!e.value.trim()||e.value.length>4000){error('Enter a response of up to 4,000 characters.');e.focus();return false}
  return true
 }
 function quote(title,text){add('h2',title);add('blockquote',text)}
-const criteria=['结论准确','给出了具体依据','说明了局限']
+const criteria=['Accurate conclusion','Specific evidence','Limits explained']
 function start(){
- card={};screen(1,'读一段话，找出一个判断')
- add('p','选一小段报告，读完后把它讲给没读过的人听。下一步会隐藏原文。')
- const source=field('报告原文','',5)
- const title=field('复习标题（可选，最多 60 字）','',1)
+ card={};screen(1,'What does the passage claim?')
+ add('p','Paste a short excerpt from a report. Read it once, then explain it to someone who has never seen it. The next step hides the text.')
+ const source=field('Original passage','',5)
+ const title=field('Review title (optional, up to 60 characters)','',1)
  title.maxLength=60
- add('small','标题会在复述前显示。可以写「六月销售复盘」，请避免写入结论、数字或答案。')
- button('收起原文，开始复述',()=>{if(need(source)){card.title=title.value.trim();card.source=source.value.trim();attempt()}})
- button('填入示例',()=>{if(!source.value||confirm('用示例替换当前原文？'))source.value=sample})
- const d=add('details','');d.style.marginTop='16px';add('summary','已有练习文件？加载后独立复述',d)
- const file=add('input','',d);file.type='file';file.accept='.json';file.setAttribute('aria-label','加载练习文件')
+ add('small','You will see this title before you try to recall the passage. Use a topic like "June sales" and leave out numbers and conclusions.')
+ button('Hide passage and explain',()=>{if(need(source)){card.title=title.value.trim();card.source=source.value.trim();attempt()}})
+ button('Use sample',()=>{if(!source.value||confirm('Replace your passage with the sample?'))source.value=sample})
+ const d=add('details','');d.style.marginTop='16px';add('summary','Review a saved exercise',d)
+ const file=add('input','',d);file.type='file';file.accept='.json';file.setAttribute('aria-label','Load exercise file')
  file.onchange=async()=>{
   const f=file.files[0];if(!f)return
   try{
    if(f.size>4000000)throw Error()
    const loaded=restore(JSON.parse(await f.text()))
    if(!file.isConnected||file.files[0]!==f)return
-   if((source.value||title.value)&&!confirm('放弃本页未保存的输入并打开练习？')){file.value='';return}
+   if((source.value||title.value)&&!confirm('Discard your unsaved work and open this exercise?')){file.value='';return}
    card=loaded;blind()
-  }catch{error('无法读取。请使用本页导出的有效练习文件。');file.value=''}
+  }catch{error('Could not read this file. Choose a valid JSON file saved from this exercise.');file.value=''}
  }
 }
 function attempt(){
- screen(2,'用自己的话解释一次')
- add('p','讲清结论、依据和你仍拿不准的地方。先不看答案。')
- const e=field('第一次解释','',5)
- button('看一次追问',()=>{if(need(e)){card.first=e.value.trim();challenge()}})
+ screen(2,'Explain it in your own words')
+ add('p','What was the main claim? What supported it? What are you still unsure about?')
+ const e=field('Your first explanation','',5)
+ button('Show follow-up question',()=>{if(need(e)){card.first=e.value.trim();challenge()}})
 }
 function probe(first,source){
- const cause=/导致|造成|使得|带来|归因|因为|所以|促使|使.{0,10}(增长|上升|增加)|\b(causes?|caused|because|led to|resulted in)\b/i
- const absolute=/一定|必然|所有|总是|肯定|\b(always|everyone|guarantee[sd]?)\b/i
+ const cause=/\b(causes?|caused|causing|because|led to|leads? to|resulted in|results? in|due to|drove|drives?|triggered|thanks to)\b/i
+ const absolute=/\b(always|never|everyone|all|certainly|guarantee[sd]?|must|definitely)\b/i
  const nums=s=>s.normalize('NFKC').match(/\d+(?:\.\d+)?%?/g)||[]
  const evidence=new Set(nums(source)), claims=nums(first)
  const number=claims.find(n=>!evidence.has(n))
- if(number)return '原文中没有直接出现「'+number.slice(0,32)+'」。这个数字的单位、基准或计算过程是什么？'
- if(cause.test(first))return '哪条证据能把你说的因果关系和其他可能的解释区分开？'
- if(absolute.test(first))return '原文的适用范围是否足以支持这么确定的判断？'
- if(evidence.size&&!claims.length)return '哪项数字最能支持你的解释，它和什么基准比较？'
- return '你的解释中，哪一点最需要原文以外的证据才能成立？'
+ if(number)return 'The passage does not explicitly mention "'+number.slice(0,32)+'". What units, baseline or calculation did you use?'
+ if(cause.test(first))return 'What evidence would distinguish this cause from other possible explanations?'
+ if(absolute.test(first))return 'Does the passage support such a broad claim?'
+ if(evidence.size&&!claims.length)return 'Which figure best supports your explanation, and what is the baseline?'
+ return 'Which part of your explanation needs evidence beyond the passage?'
 }
 function challenge(){
- screen(3,'看看证据支持到哪一步')
- quote('第一次解释',card.first)
+ screen(3,'Check your explanation against the evidence')
+ quote('Your first explanation',card.first)
  add('p',probe(card.first,card.source))
- quote('原文逐字对照',card.source)
- add('small','追问由关键词或数字规则选择，可能不适用。原文未说明的部分仍待核实。')
- const revision=field('修订后的解释（保留不确定之处）')
- const question=field('下次复习要回答的问题', '',2)
- button('预览两次解释',()=>{if(need(revision,question)){
+ quote('Original passage',card.source)
+ add('small','This question is based on keywords and numbers. It may miss your point. Flag any claims the passage leaves unresolved.')
+ const revision=field('Revised explanation, including what remains uncertain')
+ const question=field('One question to revisit tomorrow', '',2)
+ button('Compare explanations',()=>{if(need(revision,question)){
  Object.assign(card,{revision:revision.value.trim(),question:question.value.trim(),date:day(),started:new Date().toISOString(),attempts:[]});review()}})
 }
 function review(){
- screen(4,'把疑问留给明天')
- quote('原文',card.source);quote('第一次解释',card.first);quote('修订',card.revision);quote('待复习',card.question)
- add('p','下载后，明天重新打开本页，加载最新的练习文件。默认隐藏问题和旧答案，可按需看提示。')
- button('下载练习文件',save);button('现在试答',blind)
+ screen(4,'Save your exercise for tomorrow')
+ quote('Original passage',card.source);quote('Your first explanation',card.first);quote('Revised explanation',card.revision);quote('Review question',card.question)
+ add('p','Download the file. Tomorrow, open this page and load the latest copy. Your earlier answers stay hidden until you submit. You can reveal the question as a hint.')
+ button('Download exercise',save);button('Try recall now',blind)
 }
 function validText(t){
  return typeof t==='string' && t.trim().length>0 && t.length<=4000
@@ -152,48 +152,48 @@ function save(){
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function timing(at){
- if(!card.started||!at)return '旧版仅记录日期，间隔未知'
+ if(!card.started||!at)return 'Time unknown (older file)'
  const ms=Date.parse(at)-Date.parse(card.started)
- if(ms<0)return '设备时间异常'
- return '距初次练习 '+Math.floor(ms/3600000)+' 小时 '+Math.floor(ms/60000)%60+' 分钟'
+ if(ms<0)return 'Check your device clock'
+ return 'Since first exercise: '+Math.floor(ms/3600000)+' h '+Math.floor(ms/60000)%60+' min'
 }
 function blind(){
  if(card.attempts.length>=100){compare();return}
  const openedAt=new Date().toISOString(), opened=day(), same=card.date===opened
- screen(5,same?'同日试答':'跨日复述')
- if(card.title)quote('复习标题',card.title)
- add('small','原练习日期 '+card.date+' · '+timing(new Date().toISOString()))
- add('p','请先凭记忆写下结论、证据和仍不确定的地方。查看问题后本次会标记为有提示。')
- const answer=field('独立回答','',5)
+ screen(5,same?'Same-day practice':'Recall on a later day')
+ if(card.title)quote('Review title',card.title)
+ add('small','First exercise on '+card.date+' · '+timing(new Date().toISOString()))
+ add('p','Recall the claim, evidence and uncertainties from memory. Revealing the question marks this attempt as assisted.')
+ const answer=field('Your answer from memory','',5)
  let hint=false
- button('提交并查看对照',()=>{
+ button('Submit and compare',()=>{
   if(!need(answer))return
   const at=new Date().toISOString()
   const recent=card.attempts.at(-1)
   if(at<openedAt||openedAt<(recent?.at||card.started||'')||opened<(recent?.date||card.date)){
-   error('设备时间早于上一条记录，请检查日期和时区。');return
+   error('Your device clock is earlier than the last entry. Check the date and time zone.');return
   }
   card.attempts.push({answer:answer.value.trim(),date:opened,at,hint,openedAt})
   compare()
  })
- button('查看复习问题',()=>{
+ button('Show review question',()=>{
   if(hint)return
-  hint=true;quote('本次已使用提示',card.question)
+  hint=true;quote('Hint used',card.question)
   answer.focus()
  })
 }
 function intervalLabel(item,previous){
- if(!item.openedAt||!previous)return '距上次间隔未知'
+ if(!item.openedAt||!previous)return 'Time since last attempt unknown'
  const mins=Math.floor((Date.parse(item.openedAt)-Date.parse(previous))/60000)
- return '距上次 '+Math.floor(mins/60)+' 小时 '+mins%60+' 分钟'
+ return 'Since last attempt: '+Math.floor(mins/60)+' h '+mins%60+' min'
 }
 function marksLabel(marks){
- if(!marks||marks.every(v=>v===null))return '未自评'
- return criteria.map((label,i)=>label+' '+(marks[i]===null?'未评':marks[i]?'是':'否')).join(' · ')
+ if(!marks||marks.every(v=>v===null))return 'Not rated yet'
+ return criteria.map((label,i)=>label+' '+(marks[i]===null?'Unrated':marks[i]?'Yes':'No')).join(' · ')
 }
 function assess(latest){
- add('h2','对照原文，评估刚才的回答')
- add('small','仅记录自己的判断。未评项留空，不算答错。')
+ add('h2','Rate your answer against the passage')
+ add('small','These are your own ratings. Unrated items do not count as errors.')
  const marks=latest.marks??[null,null,null]
  const status=add('p',marksLabel(marks))
  criteria.forEach((criterion,i)=>{
@@ -201,7 +201,7 @@ function assess(latest){
   add('span',criterion,line)
   const options=[true,false,null]
   const buttons=options.map((v,j)=>{
-   const btn=add('button',['是','否','未评'][j],line)
+   const btn=add('button',['Yes','No','Unrated'][j],line)
    btn.setAttribute('aria-label',criterion+' '+btn.textContent)
    btn.onclick=()=>{
     marks[i]=v
@@ -217,27 +217,27 @@ function assess(latest){
 }
 function compare(){
  const total=card.attempts.length,latest=card.attempts[total-1]
- screen(5,latest.date===card.date?'同日对照':'跨日对照')
- const label=a=>a.hint===null?'提示情况未知':a.hint?'有提示':'未查看提示'
- quote('第 '+total+' 次 · '+label(latest),latest.answer)
+ screen(5,latest.date===card.date?'Same-day comparison':'Later review')
+ const label=a=>a.hint===null?'Hint use unknown':a.hint?'Hint used':'No hint'
+ quote('Attempt '+total+' · '+label(latest),latest.answer)
  add('small',latest.date+' · '+timing(latest.at))
  add('p',intervalLabel(latest,total>1?card.attempts[total-2].at:card.started))
- quote('复习问题',card.question);quote('原文',card.source)
- quote('第一次解释',card.first);quote('修订',card.revision)
+ quote('Review question',card.question);quote('Original passage',card.source)
+ quote('Your first explanation',card.first);quote('Revised explanation',card.revision)
  assess(latest)
  if(total>1){
   const history=add('details','')
-  add('summary','查看之前的 '+(total-1)+' 次复述',history)
+  add('summary','Earlier attempts ('+(total-1)+')',history)
   card.attempts.slice(0,-1).forEach((a,i)=>{
-   add('h2','第 '+(i+1)+' 次 · '+a.date+' · '+label(a),history)
+   add('h2','Attempt '+(i+1)+' · '+a.date+' · '+label(a),history)
    add('blockquote',a.answer,history)
    add('small',marksLabel(a.marks),history)
   })
  }
- add('p','日期取自设备。距上次指上一次提交到本次打开的时间，第一次从修订时算起。请自行核实，这段时间内是否重读了材料。')
- add('small',total===100?'已达到 100 次上限，请下载存档。':'请下载更新后的文件，下次加载最新版本才能保留全部记录。')
- button('下载本次对照',save)
- button('新练习',()=>{if(confirm('离开本次练习？未下载的内容会丢失。'))start()})
+ add('p','Times come from your device. The interval runs from the previous submission to the start of this attempt. For the first attempt it starts at your revision. Consider whether you reread the passage in between.')
+ add('small',total===100?'You have reached the limit of 100 attempts. Download your history.':'Download the updated file. Load the latest copy next time to keep your full history.')
+ button('Download updated exercise',save)
+ button('New exercise',()=>{if(confirm('Leave this exercise? You will lose any work you have not downloaded.'))start()})
 }
 start()
 </script></html>

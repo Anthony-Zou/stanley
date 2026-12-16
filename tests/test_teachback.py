@@ -6,6 +6,14 @@ from pathlib import Path
 
 
 class TeachBack(unittest.TestCase):
+    def test_english_interface(self):
+        avatar = Path(__file__).resolve().parents[1] / "avatar"
+        page = (avatar / "teachback.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="en">', page[:100])
+        for name in ("index.html", "teachback.html"):
+            self.assertNotRegex((avatar / name).read_text(encoding="utf-8"),
+                                r"[\u3400-\u9fff\uf900-\ufaff]")
+
     @unittest.skipUnless(shutil.which("node"), "requires Node")
     def test_exercise(self):
         subprocess.run(["node", str(Path(__file__).with_name("teachback.cjs"))],
