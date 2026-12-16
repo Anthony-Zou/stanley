@@ -43,6 +43,16 @@ def _content(card):
             raise ValueError(f"Missing {name}")
     if not isinstance(card.get("state"), str) or card["state"] not in STATES:
         raise ValueError("Invalid decision state")
+    review_on = card.get("review_on", "")
+    if not isinstance(review_on, str):
+        raise ValueError("Invalid review date")
+    if review_on:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", review_on):
+            raise ValueError("Use YYYY-MM-DD for the review date")
+        dt.date.fromisoformat(review_on)
+        if card["state"] == "closed":
+            raise ValueError("Closed decisions cannot have a scheduled review")
+        result["review_on"] = review_on
     result["state"] = card["state"]
     return result
 
@@ -59,6 +69,7 @@ def _render(items):
         lines += [f"## v{item['version']} · {item['state']} · {item['confirmed_at']}",
                   f"- Topic: {item['topic']}", f"- Decision: {item['choice']}",
                   f"- Reason: {item['reason']}", f"- Revisit: {item['revisit'] or '—'}",
+                  *([f"- Review on: {item['review_on']}"] if item.get("review_on") else []),
                   f"- User-provided excerpt: {item['quote'] or '—'}", ""]
     # A single canonical record is checked against the visible text before writing.
     data = json.dumps(items, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e")

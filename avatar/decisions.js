@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const dialog = $("decisions"), body = $("decisionBody"), error = $("decisionError");
   const button = $("decisionBtn");
-  const labels = {topic:"Topic", state:"Status", choice:"Decision", reason:"Why", revisit:"Revisit when", quote:"Excerpt"};
+  const labels = {topic:"Topic", state:"Status", choice:"Decision", reason:"Why", revisit:"Revisit when", review_on:"Review date", quote:"Excerpt"};
   const states = {deferred:"Deferred", chosen:"Chosen", rejected:"Rejected", closed:"Closed"};
   const sizes = {topic:140, choice:600, reason:1200, revisit:600, quote:1500};
   let generation = 0;
@@ -53,7 +53,7 @@
     const stamp = card.confirmed_at ? new Date(card.confirmed_at).toLocaleString() : "Preview only";
     element(article, "small", states[card.state] + " · v" + card.version + " · " + stamp);
     element(article, "h3", card.topic);
-    for (const key of ["choice", "reason", "revisit", "quote"]) {
+    for (const key of ["choice", "reason", "revisit", "review_on", "quote"]) {
       if (!card[key]) continue;
       element(article, "small", labels[key]);
       element(article, "p", card[key]);
@@ -68,9 +68,50 @@
     const bar = element(row, "div", undefined, "btns");
     action(bar, "Review", () => edit(card), true);
     action(bar, "History", () => historyView(card));
+    return row;
+  }
+  function today() {
+    const now = new Date();
+    return [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  }
+  function due(card, date) {
+    return Boolean(card.review_on && card.review_on <= date && card.state !== "closed");
+  }
+  function dashboard(content, data) {
+    const items = data.items, changed = new Set(data.changed || []), date = today();
+    const filters = element(content, "div", undefined, "decisionFilters");
+    filters.setAttribute("role", "group");
+    filters.setAttribute("aria-label", "Filter decisions");
+    const results = element(content, "div");
+    const groups = [
+      ["All", items],
+      ["Due", items.filter(c => due(c,date)).sort((a,b) => a.review_on.localeCompare(b.review_on))],
+      ["Changed", items.filter(c => changed.has(c.id))],
+      ...Object.entries(states).map(([value,label]) => [label, items.filter(c => c.state === value)])
+    ];
+    function select(label, rows, active) {
+      for (const b of filters.children) b.setAttribute("aria-pressed",String(b === active));
+      results.replaceChildren();
+      if (label === "Changed") element(results, "p", "Status or decision text changed at least once. Open History to compare.");
+      if (label === "Due") element(results, "p", "Review dates through " + date + ", oldest first.");
+      if (!rows.length) element(results, "p", items.length ? "No decisions in this view." :
+        "Start with a choice you expect to revisit. Add a date to see it here when it is due.");
+      for (const card of rows) {
+        const row = resultCard(results, card);
+        if (due(card,date)) {
+          const tag = element(row, "strong", card.review_on === date ? "Due today" : "Overdue", "decisionDue");
+          row.prepend(tag);
+        }
+      }
+    }
+    for (const [label, rows] of groups) {
+      const b = action(filters, label + " " + rows.length, () => select(label, rows, b));
+      if (label === "All") select(label, rows, b);
+      else b.setAttribute("aria-pressed","false");
+    }
   }
   function list(query="", selected) {
-    screen("Decisions");
+    screen("Decision Center");
     const search = element(body, "form", undefined, "btns");
     const input = element(search, "input", undefined, "field");
     input.type = "search";
@@ -91,8 +132,7 @@
       content.replaceChildren();
       warning(content, data.skipped);
       if (!query) {
-        if (!data.items.length) element(content, "p", "Record a choice and why you made it. Return here when something changes.");
-        for (const card of data.items) resultCard(content, card);
+        dashboard(content, data);
       } else if (data.status === "missing") {
         element(content, "p", "No confirmed match. Try a shorter topic or open all decisions.");
       } else if (data.status === "choose") {
@@ -114,31 +154,55 @@
   function historyView(card) {
     screen("Decision history");
     action(body, "All decisions", () => list());
-    request("history", {id:card.id}, ({items}) => items.reverse().forEach(item => showCard(body, item)));
+    request("history", {id:card.id}, ({items}) => {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const current = items[i], previous = items[i-1];
+        const article = showCard(body, current);
+        if (!previous) continue;
+        const diff = element(article, "div", undefined, "decisionDiff");
+        element(diff, "small", "Changes since v" + previous.version);
+        const show = (c, k) => k === "state" ? states[c[k]] : c[k] || "—";
+        const keys = Object.keys(labels).filter(k => show(current,k) !== show(previous,k));
+        if (!keys.length) element(diff, "p", "Reviewed without changes.");
+        for (const key of keys) {
+          const line = element(diff, "div");
+          element(line, "b", labels[key] + " · ");
+          element(line, "del", show(previous,key));
+          element(line, "span", " → " + show(current,key));
+        }
+      }
+    });
   }
   function edit(card={}) {
     screen(card.id ? "Review decision" : "New decision");
     const form = element(body, "form");
     const fields = {};
     for (const [name, label] of Object.entries(labels)) {
-      const row = element(form, "label", label + (["revisit","quote"].includes(name) ? " (optional)" : ""));
+      const row = element(form, "label", label + (["revisit","review_on","quote"].includes(name) ? " (optional)" : ""));
       const input = element(row, name === "state" ? "select" : "input", undefined, "field");
       fields[name] = input;
       if (name === "state") {
         for (const [value, text] of Object.entries(states)) input.add(new Option(text, value));
         input.value = card.state || "deferred";
       } else {
-        input.maxLength = sizes[name];
+        if (name === "review_on") input.type = "date";
+        else input.maxLength = sizes[name];
         input.required = ["topic","choice","reason"].includes(name);
         input.value = card[name] || "";
       }
     }
+    function updateSchedule() {
+      fields.review_on.disabled = fields.state.value === "closed";
+    }
+    fields.state.onchange = updateSchedule;
+    updateSchedule();
+    if (due(card, today())) element(form, "p", "Set the next review date or clear it to leave the due list.");
     const bar = element(form, "div", undefined, "btns");
     action(bar, "Cancel", () => list());
     action(bar, "Preview", null, true).type = "submit";
     form.onsubmit = e => {
       e.preventDefault();
-      const payload = Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.value]));
+      const payload = Object.fromEntries(Object.entries(fields).map(([k,v]) => [k,v.disabled ? "" : v.value]));
       if (card.id) Object.assign(payload, {id:card.id, version:card.version});
       request("draft", payload, preview => {
         screen("Confirm your decision");

@@ -19,7 +19,7 @@ w.fetch = async (url, options) => {
       else if (!form.id) result = {status:"choose",options:[saved.at(-1), {...saved.at(-1),id:"second"}]};
       else result = {status:"found", card:saved.at(-1),source:"Decisions/Decision-test.md"};
       break;
-    case "list": result = {items:saved.slice(-1)}; break;
+    case "list": result = {items:saved.slice(-1),changed:saved.length>1 ? ["test"] : []}; break;
     case "draft":
       result = {card:{...form,id:"test",version:(form.version||0)+1},token:"preview"};
       break;
@@ -54,6 +54,7 @@ const click = async name => {
   fields[0].value = "<b>Launch</b>";
   fields[1].value = "Wait";
   fields[2].value = "No users";
+  dialog.querySelector('input[type=date]').value = "2000-02-29";
   await click("Preview");
   assert.equal(dialog.querySelector("h3").textContent,"<b>Launch</b>");
   assert.equal(dialog.querySelector("b"),null);
@@ -63,7 +64,28 @@ const click = async name => {
   await click("Confirm & save");
   assert.equal(saved.length,1);
   await click("All decisions");
+  await click("Due 1");
+  assert.match(dialog.textContent,/Overdue/);
+  const originalDate = w.Date;
+  w.Date = class extends originalDate {
+    constructor(...args) { super(...(args.length ? args : [2000,1,29,0,1])); }
+  };
+  w.stanleyRecall("");
+  await tick();
+  await click("Due 1");
+  assert.match(dialog.textContent,/Due today/);
+  w.Date = originalDate;
+  await click("Chosen 0");
+  assert.equal(dialog.querySelectorAll("article").length,0);
+  await click("Deferred 1");
   await click("Review");
+  const state = dialog.querySelector("select");
+  state.value = "closed";
+  state.onchange();
+  assert.equal(dialog.querySelector('input[type=date]').disabled,true);
+  state.value = "chosen";
+  state.onchange();
+  dialog.querySelector('input[type=date]').value = "2099-12-01";
   dialog.querySelector("select").value = "chosen";
   dialog.querySelectorAll("input")[1].value = "Proceed";
   await click("Preview");
@@ -71,7 +93,12 @@ const click = async name => {
   assert.deepEqual(saved.map(c => c.version),[1,2]);
   assert.equal(dialog.querySelectorAll("article").length,2);
   assert.equal(dialog.querySelector("article p").textContent,"Proceed");
+  assert.match(dialog.querySelector(".decisionDiff").textContent,/Wait → Proceed/);
   await click("All decisions");
+  await click("Due 0");
+  assert.equal(dialog.querySelectorAll("article").length,0);
+  await click("Changed 1");
+  assert.equal(dialog.querySelectorAll("article").length,1);
   await click("New decision");
   await click("Cancel");
   assert.equal(saved.length,2);

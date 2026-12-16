@@ -395,7 +395,11 @@ class H(BaseHTTPRequestHandler):
                 raise ValueError("Expected a JSON object")
             if action == "list":
                 entries, skipped = decisions.scan(S.VAULT)
-                return self._json({"items": [versions[-1] for versions in entries], "skipped": skipped})
+                changed = [versions[-1]["id"] for versions in entries
+                           if any((a["state"], a["choice"]) != (b["state"], b["choice"])
+                                  for a, b in zip(versions, versions[1:]))]
+                return self._json({"items": [versions[-1] for versions in entries],
+                                   "skipped": skipped, "changed": changed})
             if action == "recall":
                 return self._json(decisions.recall(S.VAULT, data.get("query"), data.get("id")))
             if action == "history":

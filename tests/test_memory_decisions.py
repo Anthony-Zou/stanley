@@ -144,3 +144,27 @@ class Decisions(unittest.TestCase):
         self.assertEqual(result["card"], b)
         D._path(self.root, b["id"]).unlink()
         self.assertEqual(self.request("recall", {"query":"Office lease"})["status"], "missing")
+
+    def test_review_date_roundtrip_and_legacy_history(self):
+        first = D.confirm(self.root, D.draft(self.root, self.payload))
+        self.assertNotIn("review_on", first)
+        path = D._path(self.root, first["id"])
+        before = path.read_bytes()
+        proposal = dict(self.payload, id=first["id"], version=1, review_on="2028-02-29")
+        draft = self.request("draft", proposal)
+        self.assertEqual(path.read_bytes(), before)
+        second = self.request("confirm", dict(draft, confirmed=True))
+        self.assertEqual(second["review_on"], "2028-02-29")
+        self.assertIn("- Review on: 2028-02-29", path.read_text())
+        self.assertEqual(D.history(self.root, first["id"]), [first, second])
+        self.assertEqual(self.request("list", {})["changed"], [])
+        third = D.confirm(self.root, D.draft(self.root, dict(proposal, version=2,
+                          state="chosen", choice="试用", review_on="")))
+        self.assertNotIn("review_on", third)
+        self.assertEqual(self.request("list", {})["changed"], [first["id"]])
+
+    def test_invalid_dates_and_closed_review(self):
+        for date in ("2027-02-29", "20271212", "next week", 123, None):
+            self.request("draft", dict(self.payload, review_on=date), 400)
+        self.request("draft", dict(self.payload, state="closed", review_on="2027-01-02"), 400)
+        self.assertEqual(list(self.root.iterdir()), [])

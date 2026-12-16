@@ -4,7 +4,10 @@ Download this branch with **Code → Download ZIP** and extract it. With Python 
 open **Preview.command** on macOS or run `python3 preview_decisions.py` from the extracted folder
 (Windows: `py -3.12 preview_decisions.py`). No API key or microphone required.
 Choose **New decision → Preview → Confirm & save**. Reopen **Review** to record a change.
-**History** keeps earlier reasons. Use **Recall** to search by current or earlier topic.
+Set an optional **Review date**. **Due** includes today and overdue dates in your browser's
+local time. After reviewing, clear the date or schedule the next one. Closing a decision
+clears its schedule. **Changed** tracks revisions to status or decision text.
+**History** shows earlier reasons and what changed between versions. Use **Recall** to search by current or earlier topic.
 In local Stanley chat, type `/recall Bank connector` to look up a confirmed decision without
 sending the query to a model. If several titles match, pick one. The result shows the latest
 confirmed version and the source file. A search does not change the decision. Stop the preview with Ctrl+C. Files persist in
