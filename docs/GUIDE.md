@@ -13,6 +13,10 @@ Stanley talks back through Ollama's `phonon` TTS. Speech and memory stay on your
 git clone https://github.com/Anthony-Zou/stanley.git ~/Stanley && cd ~/Stanley && ./install.sh
 ```
 
+To use Ollama or another provider without installing Claude Code, clone the repository first, copy [`.env.example`](../.env.example) to `.env`, and set `STANLEY_BRAIN` before running `./install.sh`. A Claude override such as `STANLEY_BRAIN_PANEL=claude:claude-sonnet-5-5` still enables the Claude Code installation step.
+
+The installer reuses Node.js 22 or newer with working npm, and Python 3.12 when creating a virtual environment. Homebrew provides these dependencies when a compatible setup is unavailable.
+
 The one-line installer (`get.sh`) does the same and adds Stanley.app to `~/Applications`; add
 `--all` for natural Chinese voices (Kokoro). Set `STANLEY_VAULT_DIR` to a folder inside your
 Obsidian vault if you don't want the default `~/Documents/Stanley Vault`.
@@ -202,7 +206,7 @@ example `docs/spec/v0.1/examples/hooks/onepager.written.copy-to-folder`.
 
 ## Config (env vars)
 
-Put them in `.env` next to `up.sh` (one `VAR=value` per line, not in git) to keep them.
+Copy [`.env.example`](../.env.example) to `.env` next to `up.sh`, then uncomment and edit the settings you want to change. Stanley uses its defaults for omitted settings. Git ignores `.env`.
 
 | var | default |
 | --- | --- |
