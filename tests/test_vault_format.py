@@ -160,6 +160,42 @@ class VaultFormat(unittest.TestCase):
                 self.assertFalse(S.add_judgment("Report", "Try a pilot?", when, "My question"))
                 self.assertEqual(emit.call_count, 1)
 
+    def test_multiline_duplicate_judgments(self):
+        from unittest.mock import patch
+        sys.path.insert(0, str(REPO))
+        import reading as R, stanley as S
+
+        when = dt.datetime(2026, 12, 14, 8, 21)
+        multiline_take = "I think we should start small\nthen expand."
+        multiline_question = "Should we start small\nthen expand?"
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp) / "Report.md"
+            note.write_text(
+                "- **2026-12-14 08:20** · Panel · Capital: Ship the pilot first\nthen measure.\n"
+                "- **2026-12-14 08:20** · My take: Existing note. ([[2026-12-14]])\n\n"
+                "Separate free text about pricing.\n",
+                encoding="utf-8",
+            )
+            with patch.object(S, "reading_note", return_value=note), patch.object(S, "emit") as emit:
+                self.assertTrue(S.add_judgment("Report", multiline_take, when))
+                self.assertFalse(S.add_judgment("Report", multiline_take, when))
+                self.assertFalse(S.add_judgment("Report", "I think we should start small then expand.", when))
+                self.assertFalse(S.add_judgment("Report", "then expand.", when))
+
+                self.assertTrue(S.add_judgment("Report", multiline_question, when, "My question"))
+                self.assertFalse(S.add_judgment("Report", multiline_question, when, "My question"))
+                self.assertFalse(S.add_judgment("Report", "Should we start small then expand?", when, "My question"))
+                self.assertFalse(S.add_judgment("Report", "then expand?", when, "My question"))
+
+                self.assertTrue(S.add_judgment("Report", "Ship the pilot first\nthen measure.", when))
+                self.assertTrue(S.add_judgment("Report", "First point.\n\nSecond point.", when))
+                self.assertFalse(S.add_judgment("Report", "First point.\n\nSecond point.", when))
+                self.assertTrue(S.add_judgment("Report", "Two points:\n- **Speed** matters", when))
+                self.assertFalse(S.add_judgment("Report", "Two points:\n- **Speed** matters", when))
+                self.assertTrue(S.add_judgment("Report", "Separate free text about pricing.", when))
+                self.assertEqual(emit.call_count, 6)
+            self.assertIn(multiline_take, R.judgments(note.read_text(encoding="utf-8")))
+
 
 if __name__ == "__main__":
     if "--child" in sys.argv:

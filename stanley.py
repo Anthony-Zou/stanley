@@ -251,10 +251,14 @@ def whisper_prompt() -> str:
 
 # --------------------------------------------------------------- reading ----
 READING = VAULT / "Reading"
-# Share the reader's line grammar, including legacy markers and the optional daily link.
-_JUDGMENT_LINE = r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:%s)(.+?)(?: \(\[\[[^\]]+\]\]\))?$"
-TAKE_LINE = re.compile(_JUDGMENT_LINE % "My take: |我的判断：", re.M)
-QUESTION_LINE = re.compile(_JUDGMENT_LINE % "My question: |我的问题：", re.M)
+# Share the reader's line grammar, including legacy markers, continuation lines, and the optional daily link.
+_JUDGMENT_END = (
+    r"(?: \(\[\[\d{4}-\d\d-\d\d\]\]\)(?=[ \t]*(?:\n|\Z))"
+    r"|\s*(?=\n(?:- \*\*\d{4}-\d\d-\d\d \d\d:\d\d\*\* · |<!--|\*\*(?:Done reading|Practice|读完了|练习)\*\*|#{1,6} )|\Z))"
+)
+_JUDGMENT_LINE = r"^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d)\*\* · (?:%s)(.+?)" + _JUDGMENT_END
+TAKE_LINE = re.compile(_JUDGMENT_LINE % "My take: |我的判断：", re.M | re.S)
+QUESTION_LINE = re.compile(_JUDGMENT_LINE % "My question: |我的问题：", re.M | re.S)
 
 
 def reading() -> dict:
