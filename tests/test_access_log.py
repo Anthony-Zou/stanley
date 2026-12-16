@@ -59,6 +59,11 @@ class AccessLog(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_log(self):
+        status, headers, lesson = call(LOCAL, "/teachback.html")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get_content_type(), "text/html")
+        self.assertEqual(lesson, (ROOT / "avatar/teachback.html").read_bytes())
+        self.assertIn(b'href="/teachback.html"', call(LOCAL, "/")[2])
         bot = {"User-Agent": "zgrab/0.x", "X-Forwarded-For": "6.6.6.6, 203.0.113.9"}
         me = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
                             "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
@@ -90,6 +95,9 @@ class AccessLog(unittest.TestCase):
         log = (self.state / "access.jsonl").read_text()
         self.assertNotIn(PW, log)
         self.assertNotIn("stanley_auth", log)
+        self.assertNotIn(b"stanley-l01-v3", call(REMOTE, "/teachback.html", headers=bot)[2])
+        for path in ("/teachback.html", "/models/../teachback.html"):
+            self.assertEqual(call(REMOTE, path, headers={**me, "Cookie": cookie})[0], 404)
         if os.name != "nt":  # Windows has no mode bits: the file is private through your user folder's ACL
             self.assertEqual((self.state / "access.jsonl").stat().st_mode & 0o077, 0)  # only you can read it
 

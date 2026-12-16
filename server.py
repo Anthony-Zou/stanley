@@ -523,6 +523,10 @@ class H(BaseHTTPRequestHandler):
                 f = f.resolve()
                 if f.is_relative_to(CHARACTERS.resolve()) or f.is_relative_to(AVATAR.resolve()):
                     return self._file(f)
+        # A remote static request must still match the allowlist after path resolution.
+        if self.remote and path.startswith("/models/"):
+            if not f.is_relative_to((AVATAR / "models").resolve()) or f.suffix.lower() != ".vrm":
+                return self._json({"error": "not found"}, 404)
         if not f.is_relative_to(AVATAR.resolve()) or not f.is_file():
             return self._json({"error": "not found"}, 404)
         return self._file(f)
