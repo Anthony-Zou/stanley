@@ -135,11 +135,13 @@ those come only from your own `.env`. Full guide: **[docs/PLUGINS.md](docs/PLUGI
 
 ## ⚡ Get started
 
-The default Mac setup uses Apple Silicon and a Claude Pro or Max account. For decision memory, use the source installers below or the [standalone preview](#decision-memory).
+The Mac setup uses Apple Silicon and defaults to Claude. For decision memory, use the source installers below or the [standalone preview](#decision-memory).
 
 1. Download **Stanley-0.3.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest) and drag it into **Applications**.
 2. Open it. A one-time setup (5 to 15 minutes, mostly downloads) installs speech models, voices, characters, Obsidian and your vault.
-3. Sign in to Claude, allow the microphone, and hold **Space** to talk.
+3. If you're using Claude, sign in. Allow microphone access and hold **Space** to talk.
+
+For a Claude-free source setup, copy [`.env.example`](.env.example) to `.env` in your checkout and set `STANLEY_BRAIN` to your provider before running `./install.sh`. The installer skips Claude Code when no features use Claude. See the [source setup guide](docs/GUIDE.md#install-from-source).
 
 To install from source on macOS, run this in Terminal.
 
