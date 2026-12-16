@@ -1,24 +1,3 @@
-## Try decision memory locally
-
-Download this branch with **Code → Download ZIP** and extract it. With Python 3.12 installed,
-open **Preview.command** on macOS or run `python3 preview_decisions.py` from the extracted folder
-(Windows: `py -3.12 preview_decisions.py`). No API key or microphone required.
-Choose **New decision → Preview → Confirm & save**. Reopen **Review** to record a change.
-Set an optional **Review date**. **Due** includes today and overdue dates in your browser's
-local time. After reviewing, clear the date or schedule the next one. Closing a decision
-clears its schedule. **Changed** tracks revisions to status or decision text.
-**History** shows earlier reasons and what changed between versions. Use **Recall** to search by current or earlier topic.
-In local Stanley chat, type `/recall Bank connector` to look up a confirmed decision without
-sending the query to a model. If several titles match, pick one. The result shows the latest
-confirmed version and the source file. A search does not change the decision. Stop the preview with Ctrl+C. Files persist in
-`~/Stanley Decision Preview/Decisions`, separate from your regular vault.
-
-In the full app, use the bookmark button on localhost or **Draft decision** under your own
-chat message. This preview records explicit choices. It does not infer decisions from a conversation.
-For existing installations, run `python3 retrieval.py "/path/to/your/Stanley-vault"` to initialize
-the scoped local search index before using chat retrieval. This indexes the selected folder locally.
-Release links below still point to the stable app.
-
 <div align="center">
 
 <img src="docs/ui/hero.jpg" alt="Stanley: your digital twin, with a face, a voice and a memory" width="100%">
@@ -31,7 +10,8 @@ Release links below still point to the stable app.
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011%20(beta)-0078d4?style=flat-square)](docs/WINDOWS.md)
 [![Notarized](https://img.shields.io/badge/Apple-notarized-3ddc84?style=flat-square&logo=apple&logoColor=white)](https://github.com/Anthony-Zou/stanley/releases/latest)
 
-**[Download](https://github.com/Anthony-Zou/stanley/releases/latest)** ·
+**[Download stable release](https://github.com/Anthony-Zou/stanley/releases/latest)** ·
+**[Try decision memory](#decision-memory)** ·
 **[Get started](#-get-started)** ·
 **[Bring your own character, voice & AI](#-bring-your-own-character-voice-and-ai)** ·
 **[Whitepaper](docs/WHITEPAPER.md)** ·
@@ -39,11 +19,12 @@ Release links below still point to the stable app.
 
 </div>
 
-## Read it. Say what you think. Walk away with a brief.
+## Read a report. Talk it through. Remember why you decided.
 
 **Stanley is a voice thinking partner for people who read to decide.** Read a report out loud,
 say your takes as you go, and Stanley turns them into a one-page brief in your own Obsidian vault,
-with *your* judgment kept apart from what the source said.
+with *your* judgment kept apart from what the source said. When you make a decision,
+save your reasoning and set a date to revisit it.
 
 **Every part is yours to swap:** your own 3D character, your own voice, and your own AI.
 
@@ -57,12 +38,41 @@ with *your* judgment kept apart from what the source said.
 | | |
 |---|---|
 | **A one-pager from every read** | Your takes are tagged, unverified claims are flagged, and the brief writes itself when you're done. |
+| **[Decision memory](#decision-memory) on `main`** | Confirm a choice, find it later by topic and compare revisions when your thinking changes. |
 | **A panel when you're stuck** | Policy, Capital, Academia, Worker and Student build on each other's view of your question. Add your own. |
 | **Ready to present** | Pitch it to a simulated boss, client, interviewer or investor, then get a coaching card. |
-| **Notes you own** | Plain markdown in your vault. Voice and memory run on your Mac. No lock-in. |
+| **Notes you own** | Plain markdown in your vault. Open your notes directly in Obsidian or any text editor. |
 
 Built for analysts, consultants, founders, strategy teams and students: anyone whose job is to read,
 judge and present. English, Chinese, or both in one sentence.
+
+## Decision memory
+
+Available on [`main`](https://github.com/Anthony-Zou/stanley/tree/main). The **v0.3.0** downloads predate this feature.
+
+Suppose you decide to **defer a bank connector** until three customers request it.
+A month later, you can look up the original reason, record what changed and keep both versions.
+
+1. In the full app, open [localhost:7788](http://localhost:7788/) and select the **Decisions** bookmark → **New decision**. To start with something you said, choose **Draft decision** under your own chat message.
+2. Enter a topic such as `Bank connector`, select a status, and write your decision and reason. Add a **Review date** if you want it to appear under **Due**.
+3. Choose **Preview** → **Confirm & save**. Stanley writes the confirmed version to a Markdown file in your vault’s `Decisions/` folder.
+4. In **Stanley** mode, type `/recall Bank connector` or use **Recall** in the decision center. Both search current and previous topics locally, without calling a model. If several topics match, choose one to see its latest confirmed version and source file.
+
+Use **Review** to save a revision and **History** to compare versions. **Changed** shows decisions whose status or choice changed. **Due** includes today and overdue dates in your browser’s local time. Clear or reschedule the date after reviewing. Closing a decision clears its date.
+
+<details>
+<summary><strong>Try it without installing Stanley, connecting a model or using a microphone</strong></summary>
+
+[Download the main branch ZIP](https://github.com/Anthony-Zou/stanley/archive/refs/heads/main.zip), extract it and open a terminal in the extracted folder. With Python 3.12 installed, run the command for your platform.
+
+| Platform | Command |
+|---|---|
+| macOS | `python3.12 preview_decisions.py` |
+| Windows | `py -3.12 preview_decisions.py` |
+
+Choose **Open decisions** → **New decision** and follow steps 2 and 3 above. Use **Recall** in the preview to find your decision. Press **Ctrl+C** in the terminal to stop. Preview files stay in `Stanley Decision Preview/Decisions/` under your home folder, separate from your regular vault.
+
+</details>
 
 ## 📸 Take the tour
 
@@ -90,6 +100,7 @@ Everything Stanley writes is plain markdown in your own vault. These are real fi
 Stanley/
 ├── Daily/      one log per day + a short day summary
 ├── Reading/    one note per report, its spoken notes and its one-pager
+├── Decisions/  one Markdown file per decision with its confirmed revisions (main)
 ├── Pitch/      practice feedback with the transcript
 ├── Personas/   panel members: who they are, their voice, their own notes
 └── People/     Me and Stanley, so every line links to who said it
@@ -108,7 +119,7 @@ Stanley is not one fixed character. Plug in your own, each in one step:
 
 ```bash
 # .env next to up.sh
-STANLEY_BRAIN=ollama:qwen3:8b                 # replies never leave your Mac
+STANLEY_BRAIN=ollama:qwen3:8b                 # local model for general chat
 STANLEY_BRAIN_PANEL=claude:claude-sonnet-5-5  # a different AI for the panel
 STANLEY_TTS_VOICE="openai:nova|default"       # your voice, with a fallback
 ```
@@ -119,23 +130,25 @@ those come only from your own `.env`. Full guide: **[docs/PLUGINS.md](docs/PLUGI
 
 ## ⚡ Get started
 
-You need a Mac with Apple Silicon and a Claude (Pro or Max) account.
+The default Mac setup uses Apple Silicon and a Claude Pro or Max account. For decision memory, use the source installers below or the [standalone preview](#decision-memory).
 
 1. Download **Stanley-0.3.0.dmg** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest) and drag it into **Applications**.
 2. Open it. A one-time setup (5 to 15 minutes, mostly downloads) installs speech models, voices, characters, Obsidian and your vault.
 3. Sign in to Claude, allow the microphone, and hold **Space** to talk.
 
-Prefer Terminal?
+To install from source on macOS, run this in Terminal.
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.sh)"
 ```
 
-**On Windows 10/11 (beta):** download **Stanley-0.3.0-windows.zip** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest), unzip it to a folder you keep, and double-click **Stanley.cmd**. Or in PowerShell:
+**On Windows 10/11 (beta):** download **Stanley-0.3.0-windows.zip** from [Releases](https://github.com/Anthony-Zou/stanley/releases/latest), unzip it to a folder you keep, and double-click **Stanley.cmd**. To install from source, run this in PowerShell.
 
 ```powershell
 irm https://raw.githubusercontent.com/Anthony-Zou/stanley/main/get.ps1 | iex
 ```
+
+**Upgrading an existing source installation?** To initialize the local qmd index for general chat, run `python3 retrieval.py "/path/to/your/Stanley-vault"` from the repository with qmd installed. On Windows, use `py -3.12` in place of `python3`. Decision lookup with `/recall` works without this index.
 
 What differs on Windows: **[docs/WINDOWS.md](docs/WINDOWS.md)**.
 
@@ -143,9 +156,9 @@ Building from source, configuration and every mode: **[docs/GUIDE.md](docs/GUIDE
 
 ## ✦ Private by design
 
-- **On your Mac:** speech recognition ([whisper.cpp](https://github.com/ggml-org/whisper.cpp)), voices, the 3D character and your notes.
-- **Leaves your Mac:** only the text Stanley needs to reply, sent to Claude with **no tools**: no shell, no files, no MCP.
-- Recordings are deleted after 7 days. Every Claude call and its cost is logged locally.
+- **Decision memory** is available on localhost only. The phone interface cannot open the decision center. Stanley saves, reviews and retrieves decisions locally.
+- **Regular chat** can include relevant notes in the context sent to your configured model. The default setup uses Claude. If you choose a hosted voice service, it also receives the text to speak.
+- **Recordings** of everyday conversations are pruned after seven days by default. Practice recordings are kept in your vault.
 - Optional phone access runs through a server you own: [docs/phone-tunnel.md](docs/phone-tunnel.md).
 
 ## ✦ Where it's going
