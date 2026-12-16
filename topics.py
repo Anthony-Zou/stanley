@@ -178,14 +178,16 @@ def _section(f: Path, day: str, title: str, body: str) -> None:
 def _report(day: dt.date, topic: dict, by_n: dict) -> dict:
     title = topic["title"]
     es = [by_n[i] for i in topic["items"] if i in by_n]
-    labelled = R.classify([e["text"] for e in es])  # your own remarks vs. the report read aloud
+    labelled = R.classify([e["text"] for e in es], title=title)  # your own remarks vs. the report read aloud
     mine: list[tuple[str, str, str]] = []  # (time, label, sentence)
     lines = []
     for e, sents in zip(es, labelled):
         parts = []
         for sent, lab in sents:
-            if lab in ("TAKE", "QUESTION"):
+            if lab in R.KINDS:
                 mine.append((e["time"], lab, sent))
+                if lab == "UNKNOWN":
+                    continue
                 sent = f"[MY {lab}] {sent}"
             parts.append(sent)
         if parts:
@@ -204,7 +206,7 @@ def _report(day: dt.date, topic: dict, by_n: dict) -> dict:
     added = 0
     for t, lab, sent in mine:
         when = dt.datetime.combine(day, dt.time.fromisoformat(t))
-        added += S.add_judgment(title, sent, when, "My take" if lab == "TAKE" else "My question") and lab == "TAKE"
+        added += S.add_judgment(title, sent, when, R.KINDS[lab]) and lab == "TAKE"
     return {"title": title, "kind": topic["kind"], "note": str(note), "spoken": str(R.spoken_file(title)),
             "judgments": added, "questions": sum(lab == "QUESTION" for _, lab, _ in mine), "lines": len(es)}
 

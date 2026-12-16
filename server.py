@@ -31,6 +31,7 @@ from pathlib import Path
 
 import access_log
 import compat
+import decisions
 import phone_switch
 import live as live_mod
 import reading as reading_mod
@@ -168,7 +169,7 @@ def spoken_note(text: str, when) -> None:
     def run():
         n = reading_mod.log_spoken(text, when, title)
         broadcast({"type": "reading", "reading": S.reading(), "status": reading_mod.status(),
-                   **({"text": f"(Saved {n} of your own takes)"} if n else {})})
+                   **({"text": f"(Saved {n} reading notes)"} if n else {})})
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -379,6 +380,44 @@ class H(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _decision(self, action):
+        host = self.headers.get("Host", "")
+        if (self.remote or self.client_address[0] not in ("127.0.0.1", "::1")
+                or host.split(":")[0] not in ("localhost", "127.0.0.1")
+                or self.headers.get("Origin") != "http://" + host
+                or self.headers.get("Content-Type", "").split(";")[0] != "application/json"):
+            return self._json({"error": "Local page only"}, 403)
+        try:
+            if not 0 < int(self.headers.get("Content-Length", "0")) <= 65536:
+                return self._json({"error": "Invalid request size"}, 400)
+            data = json.loads(self._body())
+            if not isinstance(data, dict):
+                raise ValueError("Expected a JSON object")
+            if action == "list":
+                entries, skipped = decisions.scan(S.VAULT)
+                changed = [versions[-1]["id"] for versions in entries
+                           if any((a["state"], a["choice"]) != (b["state"], b["choice"])
+                                  for a, b in zip(versions, versions[1:]))]
+                return self._json({"items": [versions[-1] for versions in entries],
+                                   "skipped": skipped, "changed": changed})
+            if action == "recall":
+                return self._json(decisions.recall(S.VAULT, data.get("query"), data.get("id")))
+            if action == "history":
+                return self._json({"items": decisions.history(S.VAULT, data.get("id"))})
+            if action == "draft":
+                return self._json(decisions.draft(S.VAULT, data))
+            if action == "confirm":
+                if data.get("confirmed") is not True:
+                    raise ValueError("Confirmation required")
+                return self._json(decisions.confirm(S.VAULT, data))
+            return self._json({"error": "Unknown action"}, 404)
+        except decisions.Conflict as e:
+            return self._json({"error": str(e)}, 409)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        except OSError:
+            return self._json({"error": "Cannot access decision files"}, 500)
+
     def _phone_switch(self):
         """Only from Stanley's own page on this Mac: same origin, JSON (so another site can't post it)."""
         host = self.headers.get("Host", "")
@@ -516,6 +555,8 @@ class H(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._json({"error": str(e)}, 400)
             return self._json({"name": name, "look": "vrm:" + name})
+        if path.startswith("/api/decisions/"):
+            return self._decision(path.removeprefix("/api/decisions/"))
         if path == "/api/phone" and not self.remote:  # turn phone access on/off; this Mac's own page only
             return self._phone_switch()
         if self.headers.get("X-Stanley-Client"):  # the avatar page that last acted owns the sound

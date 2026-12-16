@@ -303,13 +303,16 @@ def reading_note(title: str, source: str = "") -> Path:
 
 
 def append_thought(text: str, when: dt.datetime, typed: bool = False) -> Path:
-    """Notes mode: log what you said to the Daily note. Typed notes are your own words, so they go
-    to the reading note as "My take" right away; spoken ones are mostly the report read out loud, and
-    reading.log_spoken() picks out your own remarks afterwards."""
+    """Typed notes support distinct questions. Spoken notes are classified later."""
     r = reading()
     if r.get("title"):
         if typed:
-            add_judgment(r["title"], text, when)
+            import reading as R
+            original = R.imported_lines(r["title"])
+            for piece in R.sentences(text):
+                if R.normalize(piece) not in original:
+                    kind = "My question" if piece.endswith(("?", "？")) else "My take"
+                    add_judgment(r["title"], piece, when, kind)
         return append_entry(CFG["user"], f"📖 [[{safe_name(r['title'])}]] · {text}", None, when,
                             source="text" if typed else "voice")
     return append_entry(CFG["user"], f"💭 {text}", None, when, source="text" if typed else "voice")
@@ -318,12 +321,19 @@ def append_thought(text: str, when: dt.datetime, typed: bool = False) -> Path:
 def add_judgment(title: str, text: str, when: dt.datetime, kind: str = "My take") -> bool:
     """One line in Reading/<title>.md; skipped if the same words are already there."""
     f = reading_note(title)
-    have = re.sub(r"\W", "", f.read_text(encoding="utf-8").lower())
-    text = text.strip()
-    if not text or re.sub(r"\W", "", text.lower()) in have:
+    text = " ".join(text.split())
+    prefix = re.escape(kind + ": ")
+    legacy = {"My take": "我的判断：", "My question": "我的问题："}.get(kind)
+    if legacy:
+        prefix = f"(?:{prefix}|{legacy})"
+    pattern = rf"^- \*\*[^*]+\*\* · {prefix}(.+?)(?: \(\[\[[^\]]+\]\]\))?$"
+    have = re.findall(pattern, f.read_text(encoding="utf-8"), re.M)
+    if not text or any(t.strip().casefold() == text.casefold() for t in have):
         return False
     with open(f, "a", encoding="utf-8") as fh:
         fh.write(f"\n- **{when.strftime('%Y-%m-%d %H:%M')}** · {kind}: {text} ([[{day_str(when.date())}]])\n")
+    if kind == "Needs review":
+        return True
     emit("take.added", note=str(f), title=title, kind=kind, text=text, at=when.strftime("%Y-%m-%d %H:%M"))
     return True
 

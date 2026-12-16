@@ -43,8 +43,9 @@ def lock(f) -> None:
 
 
 def unlock(f) -> None:
+    # The next lock holder must see buffered writes before this handle closes.
+    f.flush()
     if IS_WIN:
-        f.flush()
         f.seek(0)
         try:
             msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)

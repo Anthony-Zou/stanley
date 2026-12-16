@@ -268,6 +268,29 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
     .sheet { top:auto; left:0; right:0; bottom:0; width:auto; max-height:82vh; border-radius:var(--r-lg) var(--r-lg) 0 0; padding-bottom:var(--safe-b); }
   }
   @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  #decisions { width:min(600px,94vw); max-height:86dvh; border-radius:20px; border:1px solid var(--border-2);
+    background:var(--bg1); color:var(--text); padding:22px; box-shadow:var(--shadow); overflow-wrap:anywhere; }
+  #decisions::backdrop { background:rgba(0,0,0,.56); }
+  #decisions header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  #decisions h2 { margin:0; font-size:19px; }
+  #decisions article { margin:16px 0; padding:16px; border-radius:14px; background:var(--surface-2); }
+  #decisions h3 { margin:4px 0 14px; }
+  #decisions small { color:var(--text-2); }
+  #decisions p { margin:3px 0 12px; }
+  #decisions label { display:block; margin-bottom:13px; color:var(--text-2); font-size:13px; }
+  #decisions .field { display:block; width:100%; margin-top:4px; color:var(--text); font:inherit; }
+  #decisions .btns { flex-wrap:wrap; }
+  #decisions button:disabled { opacity:.5; cursor:wait; }
+  #decisions .decisionFilters { display:flex; gap:6px; flex-wrap:wrap; padding:12px 0; border-top:1px solid var(--border); }
+  #decisions .decisionFilters button { height:30px; padding:0 10px; font-size:12px; font-variant-numeric:tabular-nums; border-radius:18px; }
+  #decisions .decisionFilters [aria-pressed="true"] { color:var(--on-accent); background:var(--accent); }
+  #decisions .decisionDue { display:block; color:var(--text); border-left:3px solid var(--think); padding-left:8px; margin-bottom:6px; }
+  #decisions .decisionDiff { border-top:1px solid var(--border-2); padding-top:12px; line-height:1.7; }
+  #decisions .decisionDiff del { color:var(--text-2); }
+  #decisions .decisionDiff span { color:var(--accent); }
+  #decisionError { color:var(--err); }
+  #logList li.me .btn { margin-top:5px; align-self:flex-start; }
+  #decisionBtn[hidden] { display:none; }
 </style>
 </head>
 <body data-mode="stanley" data-state="idle">
@@ -302,6 +325,7 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
     <button role="tab" data-mode="pitch" title="Practice: pitch what you read to a boss, client, interviewer or investor, take their questions, get feedback"><svg><use href="#i-target"/></svg>Practice</button>
   </nav>
   <div class="actions">
+    <button hidden id="decisionBtn" class="icon glass" title="Decisions" aria-label="Decisions" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-7-4-7 4zM9 10l2 2 4-5"/></svg></button>
     <button id="logBtn" class="icon glass" aria-expanded="false" aria-controls="log" title="Conversation"><svg><use href="#i-log"/></svg></button>
     <button id="gear" class="icon glass" aria-expanded="false" aria-controls="settings" title="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
@@ -419,6 +443,12 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
   </div>
 </aside>
 
+<dialog id="decisions" aria-labelledby="decisionHeading">
+  <header><h2 id="decisionHeading">Decisions</h2><button id="decisionClose" class="icon glass" aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
+  <div id="decisionBody"></div>
+  <div id="decisionError" role="alert"></div>
+</dialog>
+<script defer src="/decisions.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
@@ -1022,6 +1052,16 @@ addEventListener("keydown", e => { if (e.code === "Space" && !typing() && !e.rep
 addEventListener("keyup", e => { if (e.code === "Space" && !typing()) { e.preventDefault(); stopRec(); } });
 $("controls").onsubmit = async e => {
   e.preventDefault(); const t = $("txt").value.trim(); if (!t) return;
+  const recall = /^\/recall(?:\s+(.*))?$/i.exec(t);
+  if (recall) {
+    if (appMode !== "stanley" || !window.stanleyRecall) {
+      $("err").textContent = "Open Stanley mode on localhost to recall a decision.";
+      return;
+    }
+    $("txt").value = "";
+    window.stanleyRecall(recall[1] || "");
+    return;
+  }
   $("txt").value = ""; ac();
   const to = appMode === "notes" ? "note" : "live";
   await post("/api/text", { text: t, to });

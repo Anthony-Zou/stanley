@@ -13,3 +13,5 @@ dist/
 .installed
 .app-version
 .tools/
+
+.stanley-dev/
