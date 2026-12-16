@@ -33,7 +33,7 @@ def titles(root, query):
         for file in sorted(directory.glob("*.md")):
             name = file.stem.casefold()
             if len(name) >= 2 and (query in name or name in query) and file.is_file() and not file.is_symlink():
-                result.append(f"- {file.relative_to(root)} (title only)")
+                result.append(f"- {file.relative_to(root).as_posix()} (title only)")
                 if len(result) == 3:
                     return result
     return result
@@ -66,7 +66,7 @@ def search(root, query):
             if path.resolve().is_relative_to((root / "Decisions").resolve()):
                 continue
             excerpt = re.sub(r"@@.*?@@[^\n]*\n", "", snippet).replace("\n", " ")[:300]
-            lines.append(f"- {rel}: {excerpt}")
+            lines.append(f"- {rel.as_posix()}: {excerpt}")
         return ("hit" if lines else "empty"), lines[:3]
     except FileNotFoundError:
         status = "missing"
