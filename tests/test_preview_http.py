@@ -33,6 +33,8 @@ class PreviewHTTP(unittest.TestCase):
                 self.assertFalse(list(Path(home).rglob("*.md")))
                 saved = json.loads(fetch("api/decisions/confirm", dict(draft, confirmed=True)))
                 self.assertEqual(saved["version"], 1)
+                match = json.loads(fetch("api/decisions/recall", {"query":"Test"}))
+                self.assertEqual(match["card"], saved)
                 self.assertEqual(json.loads(fetch("api/decisions/list", {}))["items"], [saved])
             finally:
                 if proc.poll() is None:

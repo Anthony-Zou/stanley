@@ -1045,6 +1045,16 @@ addEventListener("keydown", e => { if (e.code === "Space" && !typing() && !e.rep
 addEventListener("keyup", e => { if (e.code === "Space" && !typing()) { e.preventDefault(); stopRec(); } });
 $("controls").onsubmit = async e => {
   e.preventDefault(); const t = $("txt").value.trim(); if (!t) return;
+  const recall = /^\/recall(?:\s+(.*))?$/i.exec(t);
+  if (recall) {
+    if (appMode !== "stanley" || !window.stanleyRecall) {
+      $("err").textContent = "Open Stanley mode on localhost to recall a decision.";
+      return;
+    }
+    $("txt").value = "";
+    window.stanleyRecall(recall[1] || "");
+    return;
+  }
   $("txt").value = ""; ac();
   const to = appMode === "notes" ? "note" : "live";
   await post("/api/text", { text: t, to });

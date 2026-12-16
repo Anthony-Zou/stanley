@@ -11,6 +11,7 @@ import secrets
 import tempfile
 import time
 import uuid
+import unicodedata
 
 KEY = secrets.token_bytes(32)
 FIELDS = {"topic": 140, "choice": 600, "reason": 1200, "revisit": 600, "quote": 1500}
@@ -85,14 +86,60 @@ def history(root, key):
         raise Conflict(f"Manual changes in {path.name}. Resolve before saving.") from exc
 
 
-def current(root):
-    items = []
+def scan(root):
+    """Read on demand so edits and removals are observed across processes."""
+    entries, skipped = [], 0
+    if (root / "Decisions").is_symlink():
+        raise Conflict("Linked decision folder is unsupported")
     for path in (root / "Decisions").glob("Decision-*.md"):
         if re.fullmatch(r"Decision-[0-9a-f]{32}\.md", path.name):
-            versions = history(root, path.stem[9:])
+            try:
+                versions = history(root, path.stem[9:])
+            except (Conflict, OSError):
+                skipped += 1
+                continue
             if versions:
-                items.append(versions[-1])
-    return sorted(items, key=lambda item: item["confirmed_at"], reverse=True)
+                entries.append(versions)
+    entries.sort(key=lambda versions: versions[-1]["confirmed_at"], reverse=True)
+    return entries, skipped
+
+
+def current(root):
+    return [versions[-1] for versions in scan(root)[0]]
+
+
+def _terms(text):
+    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", text).casefold()))
+
+
+def recall(root, query, selected=None):
+    """Match current or previous titles, and only return a confirmed current card."""
+    if not isinstance(query, str) or len(query) > 500 or not _terms(query):
+        raise ValueError("Enter a decision topic (up to 500 characters).")
+    q = _terms(query)
+
+    def matches(title):
+        t = _terms(title)
+        if not t:
+            return False
+        if re.search(r"[一-鿿]", t):
+            return t == q or (min(len(t), len(q)) >= 2 and (t in q or q in t))
+        return f" {t} " in f" {q} " or f" {q} " in f" {t} "
+
+    entries, skipped = scan(root)
+    candidates = [versions[-1] for versions in entries
+                  if any(matches(item["topic"]) for item in versions)]
+    if selected is not None:
+        candidates = [card for card in candidates if card["id"] == selected]
+    if not candidates:
+        return dict(status="missing", skipped=skipped)
+    if len(candidates) > 1:
+        fields = ("id", "topic", "confirmed_at", "version")
+        return dict(status="choose", skipped=skipped,
+                    options=[{k: item[k] for k in fields} for item in candidates])
+    card = candidates[0]
+    return dict(status="found", skipped=skipped, card=card,
+                source=_path(root, card["id"]).relative_to(root).as_posix())
 
 
 def draft(root, form):

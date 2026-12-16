@@ -106,3 +106,41 @@ class Decisions(unittest.TestCase):
             self.request("confirm", dict(edit, confirmed=True), 500)
         self.assertEqual(D.history(self.root, first["id"]), [first])
         self.assertEqual(len([f for f in (self.root / "Decisions").iterdir() if f.name != ".stanley-decisions.lock"]), 1)
+
+    def test_recall_after_restart_and_topic_change(self):
+        first = D.confirm(self.root, D.draft(self.root, self.payload))
+        edit = dict(self.payload, id=first["id"], version=1, topic="Bank Connector",
+                    choice="Start the pilot", reason="Two interviews", state="chosen")
+        latest = D.confirm(self.root, D.draft(self.root, edit))
+        with patch.object(D, "KEY", b"another-process"):
+            for query in ("上次为什么搁置银行连接器？", "What did we decide about BANK connector?", "connector"):
+                result = self.request("recall", {"query": query})
+                self.assertEqual(result["status"], "found")
+                self.assertEqual(result["card"], latest)
+                self.assertEqual(result["source"], f"Decisions/Decision-{first['id']}.md")
+        self.assertEqual(len(D.history(self.root, first["id"])), 2)
+
+    def test_recall_never_guesses(self):
+        D.draft(self.root, self.payload)
+        self.assertEqual(self.request("recall", {"query":"银行连接器"})["status"], "missing")
+        for topic in ("银行连接器", "银行连接器定价"):
+            D.confirm(self.root, D.draft(self.root, dict(self.payload, topic=topic)))
+        result = self.request("recall", {"query":"银行连接器"})
+        self.assertEqual(result["status"], "choose")
+        self.assertEqual(len(result["options"]), 2)
+        self.assertNotIn("reason", result["options"][0])
+        selected = self.request("recall", {"query":"银行连接器","id":result["options"][0]["id"]})
+        self.assertEqual(selected["card"]["topic"], result["options"][0]["topic"])
+        self.assertEqual(self.request("recall", {"query":"昨天讨论的咖啡店"})["status"], "missing")
+        self.request("recall", {"query":" "}, 400)
+        self.request("recall", {"query":"银行"}, 404, remote=True)
+
+    def test_recall_excludes_corrupt_and_removed_notes(self):
+        a = D.confirm(self.root, D.draft(self.root, self.payload))
+        b = D.confirm(self.root, D.draft(self.root, dict(self.payload, topic="Office lease")))
+        D._path(self.root, a["id"]).write_text("user edits")
+        result = self.request("recall", {"query":"Office lease"})
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(result["card"], b)
+        D._path(self.root, b["id"]).unlink()
+        self.assertEqual(self.request("recall", {"query":"Office lease"})["status"], "missing")

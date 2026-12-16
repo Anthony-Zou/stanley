@@ -60,24 +60,60 @@
     }
     return article;
   }
-  function list() {
+  function warning(parent, skipped) {
+    if (skipped) element(parent, "p", skipped + " edited or unreadable file(s) skipped. Check the Decisions folder.");
+  }
+  function resultCard(parent, card) {
+    const row = showCard(parent, card);
+    const bar = element(row, "div", undefined, "btns");
+    action(bar, "Review", () => edit(card), true);
+    action(bar, "History", () => historyView(card));
+  }
+  function list(query="", selected) {
     screen("Decisions");
-    action(body, "New decision", () => edit(), true);
+    const search = element(body, "form", undefined, "btns");
+    const input = element(search, "input", undefined, "field");
+    input.type = "search";
+    input.placeholder = "Search current or previous topics";
+    input.setAttribute("aria-label", "Recall a decision");
+    input.style.flex = "1 1 180px";
+    input.maxLength = 500;
+    input.value = query;
+    action(search, "Recall", null, true).type = "submit";
+    search.onsubmit = e => { e.preventDefault(); list(input.value.trim()); };
+    const bar = element(body, "div", undefined, "btns");
+    bar.style.margin = "12px 0";
+    if (query) action(bar, "All decisions", () => list());
+    action(bar, "New decision", () => edit());
     const content = element(body, "div", "Loading…");
-    request("list", {}, ({items}) => {
+    content.setAttribute("aria-live", "polite");
+    request(query ? "recall" : "list", query ? {query, id:selected} : {}, data => {
       content.replaceChildren();
-      if (!items.length) element(content, "p", "Record a choice and why you made it. Return here when something changes.");
-      for (const card of items) {
-        const row = showCard(content, card);
-        const bar = element(row, "div", undefined, "btns");
-        action(bar, "Review", () => edit(card), true);
-        action(bar, "History", () => historyView(card));
+      warning(content, data.skipped);
+      if (!query) {
+        if (!data.items.length) element(content, "p", "Record a choice and why you made it. Return here when something changes.");
+        for (const card of data.items) resultCard(content, card);
+      } else if (data.status === "missing") {
+        element(content, "p", "No confirmed match. Try a shorter topic or open all decisions.");
+      } else if (data.status === "choose") {
+        element(content, "p", "Several decisions match. Which one did you mean?");
+        for (const option of data.options) {
+          const item = element(content, "article");
+          element(item, "h3", option.topic);
+          element(item, "p", new Date(option.confirmed_at).toLocaleString() + " · " + option.id.slice(0,8));
+          action(item, "Show decision", () => list(query, option.id));
+        }
+      } else {
+        element(content, "small", "Latest confirmed version");
+        resultCard(content, data.card);
+        element(content, "small", data.source + " · v" + data.card.version);
       }
     });
   }
+  window.stanleyRecall = query => list(query.trim());
   function historyView(card) {
     screen("Decision history");
-    action(body, "All decisions", list);
+    action(body, "All decisions", () => list());
     request("history", {id:card.id}, ({items}) => items.reverse().forEach(item => showCard(body, item)));
   }
   function edit(card={}) {
@@ -98,7 +134,7 @@
       }
     }
     const bar = element(form, "div", undefined, "btns");
-    action(bar, "Cancel", list);
+    action(bar, "Cancel", () => list());
     action(bar, "Preview", null, true).type = "submit";
     form.onsubmit = e => {
       e.preventDefault();
@@ -110,14 +146,14 @@
         element(body, "p", "Confirm to save this version in your Obsidian Decisions folder.");
         const actions = element(body, "div", undefined, "btns");
         action(actions, "Edit", () => edit(payload));
-        action(actions, "Discard", list);
+        action(actions, "Discard", () => list());
         action(actions, "Confirm & save", () => request("confirm", {...preview, confirmed:true}, historyView), true);
       });
     };
     fields.topic.focus();
   }
   button.hidden = false;
-  button.onclick = list;
+  button.onclick = () => list();
   $("decisionClose").onclick = () => dialog.close();
   dialog.onclose = () => { generation++; body.replaceChildren(); };
   for (const name of ["keydown", "keyup"]) dialog.addEventListener(name, e => e.stopPropagation());

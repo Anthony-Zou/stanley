@@ -394,7 +394,10 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError("Expected a JSON object")
             if action == "list":
-                return self._json({"items": decisions.current(S.VAULT)})
+                entries, skipped = decisions.scan(S.VAULT)
+                return self._json({"items": [versions[-1] for versions in entries], "skipped": skipped})
+            if action == "recall":
+                return self._json(decisions.recall(S.VAULT, data.get("query"), data.get("id")))
             if action == "history":
                 return self._json({"items": decisions.history(S.VAULT, data.get("id"))})
             if action == "draft":

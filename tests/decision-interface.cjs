@@ -14,6 +14,11 @@ w.fetch = async (url, options) => {
   const form = JSON.parse(options.body);
   let result;
   switch (url.split("/").pop()) {
+    case "recall":
+      if (form.query === "unknown") result = {status:"missing"};
+      else if (!form.id) result = {status:"choose",options:[saved.at(-1), {...saved.at(-1),id:"second"}]};
+      else result = {status:"found", card:saved.at(-1),source:"Decisions/Decision-test.md"};
+      break;
     case "list": result = {items:saved.slice(-1)}; break;
     case "draft":
       result = {card:{...form,id:"test",version:(form.version||0)+1},token:"preview"};
@@ -70,6 +75,18 @@ const click = async name => {
   await click("New decision");
   await click("Cancel");
   assert.equal(saved.length,2);
+  w.stanleyRecall("unknown");
+  await tick();
+  assert.match(dialog.textContent, /No confirmed match/);
+  dialog.querySelector('input[type=search]').value = "Launch";
+  await click("Recall");
+  assert.match(dialog.textContent,/Several decisions/);
+  await click("Show decision");
+  assert.match(dialog.textContent,/Decision-test.md · v2/);
+  assert.match(dialog.textContent,/Proceed/);
+  assert.doesNotMatch(dialog.textContent,/Wait/);
+  assert.equal(saved.length,2);
+  console.log("PASS: recall with no match, multiple choices and latest version");
   console.log("PASS: user-only draft, preview, safe text, confirmation, review, history, cancel");
   w.close();
 })().catch(error=>{console.error(error);process.exitCode=1;});
