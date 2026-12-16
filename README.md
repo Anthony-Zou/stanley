@@ -1,8 +1,14 @@
+# Stanley — Your Personal Thinking Companion
+
+**Don't just read it. Teach it back.**
+
+You finish a report on Monday. On Tuesday, someone asks why you believe its conclusion.
+Can you explain it without reopening the PDF?
+
+Stanley lets you explain what you read out loud, hear other perspectives and keep a record of
+what you thought in your own Obsidian vault. Speak English, Chinese or both.
+
 <div align="center">
-
-<img src="docs/ui/hero.jpg" alt="Stanley: your digital twin, with a face, a voice and a memory" width="100%">
-
-<br>
 
 [![Release](https://img.shields.io/github/v/release/Anthony-Zou/stanley?style=flat-square&color=8b7bff&label=release)](https://github.com/Anthony-Zou/stanley/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5aa9ff?style=flat-square)](LICENSE)
@@ -14,22 +20,24 @@
 **[Try decision memory](#decision-memory)** ·
 **[Get started](#-get-started)** ·
 **[Bring your own character, voice & AI](#-bring-your-own-character-voice-and-ai)** ·
+**[Product vision](docs/PRODUCT.md)** ·
 **[Whitepaper](docs/WHITEPAPER.md)** ·
 **[Guide](docs/GUIDE.md)**
 
 </div>
 
-## Read a report. Talk it through. Remember why you decided.
+## Try it with one paragraph
 
-**Stanley is a voice thinking partner for people who read to decide.** Read a report out loud,
-say your takes as you go, and Stanley turns them into a one-page brief in your own Obsidian vault,
-with *your* judgment kept apart from what the source said. When you make a decision,
-save your reasoning and set a date to revisit it.
+1. **Read.** Drop a report into Stanley in **Notes** mode. Pick a claim you might repeat to someone else.
+2. **Teach it back.** Look away from the page. Say what the claim means, what supports it and where you still have doubts.
+3. **Challenge your explanation.** Choose **Ask the panel**. Try asking, “What else could explain this result?”
+4. **Keep your reasoning.** Choose **Done reading** for a one-page brief that separates your take from the report and the panel’s comments. Tomorrow, try explaining it again before opening the brief.
 
-**Every part is yours to swap:** your own 3D character, your own voice, and your own AI.
+For example, a report says sales rose 20% after a price cut. You might say, “The discount worked.”
+What would you need to know about seasonality or advertising before you could give the discount credit?
 
 <div align="center">
-<img src="docs/ui/demo.gif" width="100%" alt="Demo: say a take while reading a report, ask your twin a question, get a one-pager saved to Obsidian">
+<img src="docs/ui/demo.gif" width="100%" alt="Demo: say a take while reading a report, ask the panel a question, get a one-pager saved to Obsidian">
 <sub>Read a report → say your take → ask out loud → <b>Done reading</b> writes the one-pager.</sub>
 </div>
 
@@ -42,9 +50,6 @@ save your reasoning and set a date to revisit it.
 | **A panel when you're stuck** | Policy, Capital, Academia, Worker and Student build on each other's view of your question. Add your own. |
 | **Ready to present** | Pitch it to a simulated boss, client, interviewer or investor, then get a coaching card. |
 | **Notes you own** | Plain markdown in your vault. Open your notes directly in Obsidian or any text editor. |
-
-Built for analysts, consultants, founders, strategy teams and students: anyone whose job is to read,
-judge and present. English, Chinese, or both in one sentence.
 
 ## Decision memory
 
@@ -76,12 +81,12 @@ Choose **Open decisions** → **New decision** and follow steps 2 and 3 above. U
 
 ## 📸 Take the tour
 
-<p align="center"><img src="docs/ui/tour/tour-1-talk.jpg" width="100%" alt="Talk it through. It remembers: the twin answers in its own voice and recalls what you said before"></p>
+<p align="center"><img src="docs/ui/tour/tour-1-talk.jpg" width="100%" alt="Talk it through. It remembers: Stanley answers in its own voice and recalls what you said before"></p>
 <p align="center"><img src="docs/ui/tour/tour-2-read.jpg" width="100%" alt="Say your take, get a one-pager: spoken notes become a brief with your judgment kept apart"></p>
 <p align="center"><img src="docs/ui/tour/tour-3-panel.jpg" width="100%" alt="Five views on one question: Policy, Capital, Academia, Worker and Student"></p>
 <p align="center"><img src="docs/ui/tour/tour-4-practice.jpg" width="100%" alt="Pitch it before the meeting: practice feedback saved as a note"></p>
 <p align="center"><img src="docs/ui/tour/tour-5-yours.jpg" width="100%" alt="Your character, voice and AI: pick or drop in a VRM character"></p>
-<p align="center"><img src="docs/ui/tour/tour-6-phone.jpg" width="100%" alt="The same twin on your phone, through a server you own"></p>
+<p align="center"><img src="docs/ui/tour/tour-6-phone.jpg" width="100%" alt="Stanley on your phone, through a server you own"></p>
 
 ## 🗂 What lands in your Obsidian vault
 
@@ -161,14 +166,14 @@ Building from source, configuration and every mode: **[docs/GUIDE.md](docs/GUIDE
 - **Recordings** of everyday conversations are pruned after seven days by default. Practice recordings are kept in your vault.
 - Optional phone access runs through a server you own: [docs/phone-tunnel.md](docs/phone-tunnel.md).
 
-## ✦ Where it's going
+## Where Stanley is going
 
-| Layer | What it adds | Status |
-|---|---|---|
-| **Private** | Notes, recordings and vault on your machine | ✅ today |
-| **Phone** | The same character on your phone, via your own server | ✅ today |
-| **Sync** | Persona, memory and takes across your devices, end-to-end encrypted | 🧭 planned |
-| **Connect** | An opt-in public persona others can talk to | 🧭 planned |
+**Stanley — Your Personal AI Council.** Our long-term goal is a private panel that remembers
+your reasons, challenges your assumptions and helps you revisit decisions as evidence changes.
+
+We’re starting with reading and learning. Next we want to test whether a focused follow-up
+question helps you catch a gap in your explanation and remember the idea the next day.
+See the [five stages and the first learning experiment](docs/PRODUCT.md).
 
 The reading loop is an **open format** ([docs/spec](docs/spec/README.md)): note types, persona packs
 and plugin hooks, so anyone can build on it. How the face, voice, brain and memory fit together, and how to swap each one, is in the
