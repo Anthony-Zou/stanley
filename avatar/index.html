@@ -407,6 +407,10 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
       </div>
       <div class="group" id="readingGroup">
         <h3>What you're reading (Notes mode)</h3>
+        <div id="teachbackEntry" hidden>
+          <a class="btn" href="/teachback.html" target="_blank" rel="noopener noreferrer">Teach it back</a>
+          <small class="note">Explain a passage in your own words. Opens in a new tab and runs locally.</small>
+        </div>
         <form id="reading" class="stack">
           <input class="field" id="rTitle" placeholder="Report / paper title">
           <input class="field" id="rSource" placeholder="Link or file path (PDF, web page or Word)">
@@ -843,6 +847,8 @@ function showOnePager(ev) {
   logLine("bot", ev.kind === "coach" ? "Practice feedback" : "One-pager", ev.kind === "coach" ? "Feedback saved to Stanley/Pitch in Obsidian" : `“${ev.title}” saved to Obsidian`);
 }
 $("opCopy").onclick = async () => { try { await navigator.clipboard.writeText(opText); $("opCopy").textContent = "Copied"; setTimeout(() => $("opCopy").textContent = "Copy", 1500); } catch {} };
+if (["http://localhost:7788", "http://127.0.0.1:7788"].includes(location.origin) && window.top === window)
+  $("teachbackEntry").hidden = false;
 $("reading").onsubmit = e => { e.preventDefault(); setReading($("rTitle").value, $("rSource").value, $("rKeys").value); };
 $("rClear").onclick = () => setReading("", "", "");
 $("readingEdit").onclick = () => { openSheet("settings", "talk"); $("rTitle").focus(); };
