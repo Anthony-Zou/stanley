@@ -204,3 +204,47 @@ def confirm(root, preview):
         return record
     finally:
         lock.close()
+
+
+def _review_revision(item):
+    # Keep receipts and unrecognized fields out of the reflection.
+    return dict(_content(item), id=item["id"], version=item["version"],
+                confirmed_at=item["confirmed_at"])
+
+
+def _review_preview(items):
+    if not items:
+        raise ValueError("No confirmed decision to review")
+    return {
+        "original": _review_revision(items[0]),
+        "questions": {
+            "reasoning": "What supported the original choice, and what was uncertain?",
+            "alternative": "What other explanation could you have tested then?",
+        },
+    }
+
+
+def begin_review(root, key):
+    """Read the local ledger but show only the first confirmed version."""
+    return _review_preview(history(root, key))
+
+
+def finish_review(root, key, preview, reasoning, alternative):
+    """Compare a local reflection with later edits, which do not prove an outcome.
+
+    The caller retains the preview between steps. Neither step saves a decision
+    or sends content to a provider.
+    """
+    for answer in (reasoning, alternative):
+        if not isinstance(answer, str) or not answer.strip() or len(answer) > FIELDS["reason"]:
+            raise ValueError("Provide both reflections in 1 to 1200 characters each")
+    items = history(root, key)
+    current_preview = _review_preview(items)
+    if current_preview != preview:
+        raise Conflict("The original decision changed. Restart the review.")
+    return {
+        "original": current_preview["original"],
+        "reflection": {"reasoning": reasoning.strip(), "alternative": alternative.strip()},
+        "later_revisions": [_review_revision(item) for item in items[1:]],
+        "question": "What independent evidence would confirm or contradict your reasoning?",
+    }
