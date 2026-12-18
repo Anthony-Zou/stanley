@@ -101,6 +101,16 @@ class AccessLog(unittest.TestCase):
         if os.name != "nt":  # Windows has no mode bits: the file is private through your user folder's ACL
             self.assertEqual((self.state / "access.jsonl").stat().st_mode & 0o077, 0)  # only you can read it
 
+    def test_rocketbox_models(self):
+        for sex in ("male", "female"):
+            path = f"/models/rocketbox/{sex}-adult-01.vrm"
+            code, headers, body = call(LOCAL, path)
+            self.assertEqual(code, 200)
+            self.assertEqual(headers.get_content_type(), "model/gltf-binary")
+            self.assertEqual(body[:4], b"glTF")
+            self.assertEqual(body, (ROOT / "avatar" / path[1:]).read_bytes())
+            self.assertNotEqual(call(REMOTE, path)[2][:4], b"glTF")
+
     def test_phone_switch(self):
         page = {"Origin": f"http://127.0.0.1:{LOCAL}", "Content-Type": "application/json"}
         # the phone port has no such thing, not even with a valid-looking request

@@ -204,6 +204,9 @@
   .toggle.on { background:var(--think); }
   .toggle.on::after { left:20px; }
   input[type=range] { accent-color:var(--accent); width:110px; vertical-align:middle; }
+  #looks section { margin-bottom:14px; }
+  #looks h4 { font-size:13px; font-weight:500; margin:0 0 7px; }
+  #looks h4 small { color:var(--text-3); font-weight:400; margin-left:6px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(100px,1fr)); gap:8px; }
   .opt { border:0; background:var(--surface-2); border-radius:var(--r-sm); padding:9px 10px; text-align:left; font-size:13px;
     box-shadow:0 0 0 1px var(--border) inset; transition:background .15s, box-shadow .15s; }
@@ -433,7 +436,12 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
       </div>
     </div>
     <div class="tab" data-tab="look" hidden>
-      <div class="group"><h3>Character</h3><div class="grid" id="looks"></div>
+      <div class="group"><h3>Character</h3><div id="looks">
+        <section hidden><h4>Classic</h4><div class="grid" id="classicLooks"></div></section>
+        <section hidden><h4>Realistic <small>Microsoft Rocketbox</small></h4><div class="grid" id="realisticLooks"></div></section>
+        <section hidden><h4>Anime</h4><div class="grid" id="animeLooks"></div></section>
+        <section hidden><h4>My characters</h4><div class="grid" id="customLooks"></div></section>
+      </div>
         <small class="note">Drop a .vrm file on the page to add your own character (VRoid Hub and others); it is kept in ~/.config/stanley/characters.</small></div>
       <div class="group"><h3>Accent</h3><div class="swatches" id="accents"></div></div>
       <div class="group"><h3>Background</h3><div class="seg" id="bgs"></div></div>
@@ -633,20 +641,38 @@ addEventListener("resize", resize); resize();
 const ACCENTS = { sky:"#5aa9ff", mint:"#3ddcb0", violet:"#a98bff", coral:"#ff8a6b", gold:"#f5c14b", rose:"#ff7aa8" };
 const BGS = { night:"Night", dusk:"Dusk", mint:"Forest", light:"Light" };
 let accent = new THREE.Color(ACCENTS.sky);
-function addLook(id, l) {
+function addLook(id, l, group = "customLooks") {
   if (LOOK_NAMES[id]) l = { ...l, label: LOOK_NAMES[id] };
   LOOKS[id] = l;
   if (HIDDEN_LOOKS.has(id)) return;
   const b = document.createElement("button"); b.className = "opt"; b.dataset.id = id; b.textContent = l.label;
-  b.onclick = () => { setLook(id); preview(id); }; $("looks").append(b);
+  b.onclick = () => { setLook(id); preview(id); };
+  const grid = $(group);
+  grid.append(b);
+  grid.parentElement.hidden = false;
 }
 // short greeting in the new voice (not logged to the vault)
 function preview(id) { ac(); post("/api/say", { text: `Hi, I'm ${LOOKS[id].label}.`, log: false }); }
 const vrmErr = e => { $("err").textContent = "Could not load the VRM: " + e.message; };
-for (const [id, l] of Object.entries({ ...LOOKS })) addLook(id, l);
+for (const [id, l] of Object.entries({ ...LOOKS })) addLook(id, l, "classicLooks");
+// Keep the bundled pair separate from user filenames and load only on selection.
+for (const [key, label, voice] of [
+  ["male-adult-01", "Evan", { en: "Hugh", zh: "kokoro:zm_033|Han (Premium)" }],
+  ["female-adult-01", "Maya", { en: "Pippa", zh: "kokoro:zf_059|Tingting" }],
+]) {
+  addLook("rocketbox:" + key, {
+    label, voice, make: () => vrmAvatar("models/rocketbox/" + key + ".vrm", vrmErr)
+  }, "realisticLooks");
+}
 // ready-made characters: every avatar/models/*.vrm, plus drag & drop your own .vrm
 const vrmModels = await fetch("/api/models").then(r => r.json()).catch(() => []);
-for (const f of vrmModels) addLook("vrm:" + f, { label: f.replace(/\.vrm$/i, "").replace(/[-_]/g, " "), voice: VRM_VOICES[f] || FEMALE_DEFAULT, make: () => vrmAvatar("models/" + encodeURIComponent(f), vrmErr) });
+for (const f of vrmModels) {
+  addLook("vrm:" + f, {
+    label: f.replace(/\.vrm$/i, "").replace(/[-_]/g, " "),
+    voice: VRM_VOICES[f] || FEMALE_DEFAULT,
+    make: () => vrmAvatar("models/" + encodeURIComponent(f), vrmErr)
+  }, Object.hasOwn(VRM_VOICES, f) ? "animeLooks" : "customLooks");
+}
 addEventListener("dragover", e => { e.preventDefault(); if ([...e.dataTransfer.items].some(i => i.kind === "file")) document.body.classList.add("dropping"); });
 addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
 addEventListener("drop", e => {

@@ -18,3 +18,14 @@ license is written in each file's VRM meta (`licenseName: CC0`).
 
 Add more: drop any `.vrm` into this folder (e.g. a model from VRoid Hub whose license allows
 avatar use) and it appears in the Look picker. Check each model's own terms.
+
+## Realistic
+
+Evan and Maya are display names for [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)
+models, copyright (c) 2020 Microsoft, distributed under the [MIT license](rocketbox/LICENSE.md).
+The unmodified VRM 0.x conversions are from Shapeweld.
+
+| File | Source | Look ID |
+|---|---|---|
+| rocketbox/male-adult-01.vrm | [Male Adult 01](https://shapeweld.com/free-vrm-models/rocketbox-male-adult-01) | rocketbox:male-adult-01 |
+| rocketbox/female-adult-01.vrm | [Female Adult 01](https://shapeweld.com/free-vrm-models/rocketbox-female-adult-01) | rocketbox:female-adult-01 |
