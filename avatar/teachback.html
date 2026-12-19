@@ -42,6 +42,7 @@ function need(...elements){
  return true
 }
 function quote(title,text){add('h2',title);add('blockquote',text)}
+const noRecallText="I couldn't recall this passage."
 const criteria=['Accurate conclusion','Specific evidence','Limits explained']
 let queue=[]
 const reviewed=new Set()
@@ -269,7 +270,7 @@ function restore(d){
   [{answer:d.answer,date:d.answered,at:null,hint:null}]:[]):d.attempts
  if(!Array.isArray(raw)||raw.length>100)throw Error()
  let prev=date, last=started
- const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint})=>{
+ const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint,noRecall})=>{
   if(marks!==undefined&&(!Array.isArray(marks)||marks.length!==criteria.length||
      marks.some(m=>m!==null&&typeof m!=='boolean')))throw Error()
   if(openedAt!==undefined&&(!validInstant(openedAt)||!at||openedAt>at||(last&&openedAt<last)))throw Error()
@@ -285,6 +286,10 @@ function restore(d){
   }
   prev=date
   const entry={answer,date,at,hint}
+  if(noRecall!==undefined){
+   if(noRecall!==true||answer!==noRecallText||!openedAt||marks!==undefined)throw Error()
+   entry.noRecall=true
+  }
   if(beforeHint!==undefined){
    if(hint!==true||!validText(beforeHint))throw Error()
    entry.beforeHint=beforeHint
@@ -334,17 +339,19 @@ function blind(){
   quote(label,text)
   answer.focus()
  }
- button('Submit and compare',()=>{
-  if(!need(answer))return
+ function submit(noRecall){
   const at=new Date().toISOString()
   const recent=card.attempts.at(-1)
   const previous=recent?.at||card.started
   if(at<openedAt||(previous ? openedAt<previous : opened<(recent?.date||card.date))){
    error('Your device clock is earlier than the last entry. Check the date and time zone.');return
   }
-  card.attempts.push({answer:answer.value.trim(),date:opened,at,hint,openedAt,beforeHint})
+  const entry={answer:noRecall?noRecallText:answer.value.trim(),date:opened,at,hint,openedAt,beforeHint}
+  if(noRecall)entry.noRecall=true
+  card.attempts.push(entry)
   compare()
- })
+ }
+ button('Submit and compare',()=>{if(need(answer))submit(false)})
  button('Show review question',()=>{
   if(questionShown)return
   questionShown=true;reveal('Hint used',card.question)
@@ -352,6 +359,12 @@ function blind(){
  if(card.title)button('Show title as hint',()=>{
   if(titleShown)return
   titleShown=true;reveal('Review title',card.title)
+ })
+ button("I can't recall",()=>{
+  if(answer.value.trim()){
+   error('Submit your draft or clear it before recording no recall.');answer.focus();return
+  }
+  if(confirm('Record no recall, reveal the passage and restart the 24-hour interval?'))submit(true)
  })
 }
 function intervalLabel(item,previous){
@@ -364,15 +377,17 @@ function marksLabel(marks){
  return criteria.map((label,i)=>label+' '+(marks[i]===null?'Unrated':marks[i]?'Yes':'No')).join(' · ')
 }
 function delayedSummary(){
- const eligible=card.attempts.filter((attempt,i)=>{
+ const delayed=card.attempts.filter((attempt,i)=>{
   const previous=i===0?card.started:card.attempts[i-1].at
   return attempt.hint===false && previous && attempt.openedAt &&
    Date.parse(attempt.openedAt)>=reviewDue(previous)
  })
- add('h2','24-hour attempts without hints: '+eligible.length)
+ const eligible=delayed.filter(a=>!a.noRecall)
+ add('h2','24-hour attempts without hints: '+delayed.length)
+ add('p','Of these, no recall: '+(delayed.length-eligible.length))
  add('small','Only attempts started at least 24 hours after your revision or most recent submission count. Using a hint resets the interval when you submit.')
  if(!eligible.length)return ()=>{}
- add('p','Your self-ratings for these attempts')
+ add('p','Your self-ratings for submitted answers')
  const rows=criteria.map(()=>add('p',''))
  return ()=>rows.forEach((row,i)=>{
   const yes=eligible.filter(a=>a.marks?.[i]===true).length
@@ -381,6 +396,12 @@ function delayedSummary(){
  })
 }
 function assess(latest){
+ if(latest.noRecall){
+  add('p','No recall recorded. Compare the passage with your earlier explanation. This attempt has no self-rating.')
+  const refreshSummary=delayedSummary()
+  refreshSummary()
+  return
+ }
  add('h2','Rate your answer against the passage')
  add('small','These are your own ratings. Unrated items do not count as errors.')
  const marks=latest.marks??[null,null,null]
@@ -419,7 +440,7 @@ function compare(){
  add('p',intervalLabel(latest,total>1?card.attempts[total-2].at:card.started))
  quote('Review question',card.question);quote('Original passage',card.source)
  quote('Your first explanation',card.first);quote('Revised explanation',card.revision)
- const question=figureQuestion(latest.answer,card.source)
+ const question=!latest.noRecall&&figureQuestion(latest.answer,card.source)
  if(question){
   add('h2','Check your figures')
   add('p',question)
@@ -436,7 +457,7 @@ function compare(){
     add('h2','Before the first hint',history)
     add('blockquote',a.beforeHint,history)
    }
-   add('small',marksLabel(a.marks),history)
+   add('small',a.noRecall?'No recall recorded':marksLabel(a.marks),history)
   })
  }
  add('p','Times come from your device. The interval runs from the previous submission to the start of this attempt. For the first attempt it starts at your revision. Consider whether you reread the passage in between.')

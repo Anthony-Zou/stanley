@@ -219,7 +219,38 @@ async function main(){
   assert.equal(attempt.beforeHint,undefined)
  }
  ctx.start();await load(JSON.stringify(v2))
- assert.equal(roots.nav.children.length,2)
+ assert(!roots.nav.children.some(e=>e.textContent==='Show title as hint'))
+ const forgot=()=>roots.nav.children.find(e=>e.textContent==="I can't recall").click()
+ for(const assisted of [false,true]){
+  ctx.start();await load(raw)
+  enter('Keep my answer');forgot()
+  assert.equal(all().find(e=>e.tag==='textarea').value,'Keep my answer')
+  enter('');ctx.confirm=()=>false;forgot()
+  assert(!contents().includes(d.source))
+  ctx.confirm=()=>true
+  if(assisted)click(1)
+  forgot()
+  assert(contents().includes(d.source))
+  assert(!contents().includes('Rate your answer'))
+  assert(contents().includes('Of these, no recall: '+(assisted?0:1)))
+  assert(!contents().includes('unrated'))
+  click(0)
+  const missed=JSON.parse(await blob.text()), item=missed.attempts[0]
+  assert.equal(item.noRecall,true)
+  assert.equal(item.hint,assisted)
+  assert.equal(item.marks,undefined)
+  for(const bad of [{answer:'Actual answer'},{noRecall:'true'},{marks:[true,true,true]},{openedAt:undefined}]){
+   assert.throws(()=>ctx.restore({...missed,attempts:[{...item,...bad}]}))
+  }
+  ctx.start();await load(JSON.stringify(missed))
+  assert(contents().includes('Practice only'))
+  enter(item.answer);click(0)
+  assert(contents().includes('Rate your answer'))
+  click(0)
+  const history=JSON.parse(await blob.text()).attempts
+  assert.deepEqual(history[0],item)
+  assert.equal(history[1].noRecall,undefined)
+ }
  // Preserve only the opted-in draft before the first clue.
  for(const order of [[1,2],[2,1]]){
   ctx.start();await load(raw)

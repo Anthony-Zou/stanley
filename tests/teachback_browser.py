@@ -98,6 +98,19 @@ def exercise(page, folder):
     assert json.loads(updated.read_text())['attempts'][0]['beforeHint'] == 'Sales fell.'
 
 
+    load([two], '2026-01-03T03:00:00Z')
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    click("I can't recall")
+    expect(page.locator('body')).not_to_contain_text('Orders rose')
+    page.once('dialog', lambda dialog: dialog.accept())
+    click("I can't recall")
+    expect(page.get_by_text('Of these, no recall: 1')).to_be_visible()
+    expect(page.get_by_text('Specific evidence: 0 yes, 0 no, 1 unrated')).to_be_visible()
+    missed = download('Download updated exercise')
+    assert json.loads(missed.read_text())['attempts'][-1]['noRecall'] is True
+    load([missed], '2026-01-03T03:01:00Z')
+    expect(page.get_by_text('Practice only.', exact=False)).to_be_visible()
+
     # A Singapore export opened in New York while the local date is still Jan 1.
     if page.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone") == 'America/New_York':
         travel = json.loads(first.read_text())
