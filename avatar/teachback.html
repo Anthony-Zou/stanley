@@ -21,8 +21,7 @@ if (!['http://localhost:7788','http://127.0.0.1:7788'].includes(location.origin)
 }
 const $=s=>document.querySelector(s)
 let card={}, sample='A store cut its prices in May. Sales in June were 20% higher than in May. The store also launched a new advertising campaign in June.'
-function day(){
- const d=new Date()
+function day(d=new Date()){
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 }
 function add(tag,text,parent=$('#page')){
@@ -252,15 +251,20 @@ function validInstant(t){
  return typeof t==='string' && Number.isFinite(Date.parse(t)) &&
   new Date(t).toISOString()===t && Date.parse(t)<=new Date().getTime()
 }
+// A recorded local day can move backwards after travel. Bound it by UTC-12 to UTC+14.
+function possibleDay(date,instant){
+ const elapsed=Date.parse(instant)-Date.parse(date)
+ return elapsed>=-14*3600000 && elapsed<36*3600000
+}
 function restore(d){
  const {format,source,first,revision,question,date}=d
- if(![source,first,revision,question].every(validText)||!validDay(date)||date>day())throw Error()
+ if(![source,first,revision,question].every(validText)||!validDay(date))throw Error()
  const title=d.title===undefined?'':d.title
  if(typeof title!=='string'||title.length>60)throw Error()
  const legacy=format==='stanley-l01-v1'
  if(!legacy&&!['stanley-l01-v2','stanley-l01-v3'].includes(format))throw Error()
  const started=legacy?null:d.started
- if(started!==null&&!validInstant(started))throw Error()
+ if(started===null ? date>day() : !validInstant(started)||!possibleDay(date,started))throw Error()
  const raw=legacy?(('answer' in d||'answered' in d)?
   [{answer:d.answer,date:d.answered,at:null,hint:null}]:[]):d.attempts
  if(!Array.isArray(raw)||raw.length>100)throw Error()
@@ -269,7 +273,10 @@ function restore(d){
   if(marks!==undefined&&(!Array.isArray(marks)||marks.length!==criteria.length||
      marks.some(m=>m!==null&&typeof m!=='boolean')))throw Error()
   if(openedAt!==undefined&&(!validInstant(openedAt)||!at||openedAt>at||(last&&openedAt<last)))throw Error()
-  if(!validText(answer)||!validDay(date)||date<prev||date>day())throw Error()
+  if(!validText(answer)||!validDay(date))throw Error()
+  if(openedAt!==undefined){
+   if(!possibleDay(date,openedAt)||(!last&&date<prev))throw Error()
+  }else if(date<prev||date>day())throw Error()
   if(at===null){
    if(last!==null||hint!==null)throw Error()
   }else{
@@ -307,8 +314,9 @@ function timing(at){
 }
 function blind(){
  if(card.attempts.length>=100){compare();return}
- const openedAt=new Date().toISOString(), opened=day(), same=card.date===opened
- screen(5,same?'Same-day practice':'Recall on a later day')
+ const now=new Date(), openedAt=now.toISOString(), opened=day(now)
+ screen(5,opened<card.date?'Recall across time zones':
+  card.date===opened?'Same-day practice':'Recall on a later day')
  showReviewTime(openedAt)
  add('small','First exercise on '+card.date+' · '+timing(new Date().toISOString()))
  add('p','Recall the claim, evidence and uncertainties from memory. Revealing the title or review question marks this attempt as assisted.')
@@ -330,7 +338,8 @@ function blind(){
   if(!need(answer))return
   const at=new Date().toISOString()
   const recent=card.attempts.at(-1)
-  if(at<openedAt||openedAt<(recent?.at||card.started||'')||opened<(recent?.date||card.date)){
+  const previous=recent?.at||card.started
+  if(at<openedAt||(previous ? openedAt<previous : opened<(recent?.date||card.date))){
    error('Your device clock is earlier than the last entry. Check the date and time zone.');return
   }
   card.attempts.push({answer:answer.value.trim(),date:opened,at,hint,openedAt,beforeHint})
@@ -400,7 +409,8 @@ function assess(latest){
 }
 function compare(){
  const total=card.attempts.length,latest=card.attempts[total-1]
- screen(5,latest.date===card.date?'Same-day comparison':'Later review')
+ screen(5,latest.date<card.date?'Review across time zones':
+  latest.date===card.date?'Same-day comparison':'Later review')
  const label=a=>a.hint===null?'Hint use unknown':a.hint?'Hint used':'No hint'
  if(card.title)quote('Review title',card.title)
  quote('Attempt '+total+' · '+label(latest),latest.answer)

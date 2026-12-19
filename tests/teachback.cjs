@@ -293,6 +293,16 @@ async function main(){
  for(const attempts of [[a,second.attempts[0]],Array(101).fill(a),[{...a,hint:'yes'}],[{...a,at:'bad'}],[{...a,answer:' '}],[{...a,date:'2026-12-30'}]])assert.throws(()=>ctx.restore({...d,attempts}))
  assert.throws(()=>ctx.restore({...old,answered:undefined}))
  assert.equal(ctx.restore({...d,attempts:Array(100).fill({...a,openedAt:a.at})}).attempts.length,100)
+ // Singapore 00:30 on Jan 2, then New York 12:30 on Jan 1.
+ const trip={...d,date:'2027-01-02',started:'2027-01-01T16:30:00.000Z'}
+ const west={answer:'Practice',date:'2027-01-01',hint:false,
+  openedAt:'2027-01-01T17:30:00.000Z',at:'2027-01-01T17:32:00.000Z'}
+ time=new Date('2027-01-01T17:33:00Z')
+ assert.equal(ctx.restore({...trip,attempts:[west]}).attempts[0].date,west.date)
+ assert.throws(()=>ctx.restore({...trip,attempts:[{...west,date:'2026-12-31'}]}))
+ assert.throws(()=>ctx.restore({...trip,attempts:[{...west,openedAt:'2027-01-01T16:29:59.000Z'}]}))
+ assert.throws(()=>ctx.restore({...trip,attempts:[{...west,at:'2027-01-01T17:34:00.000Z'}]}))
+ assert.throws(()=>ctx.restore({...old,date:'2027-01-03',answered:'2027-01-03'}))
  time=new Date('2027-03-14T12:00:00Z')
  ctx.start();await load(JSON.stringify({...d,started:'2027-03-14T06:59:59.999Z',date:'2027-03-14'}))
  assert.equal(nextReview(),formatted(new Date('2027-03-15T07:00:00Z')))

@@ -98,6 +98,25 @@ def exercise(page, folder):
     assert json.loads(updated.read_text())['attempts'][0]['beforeHint'] == 'Sales fell.'
 
 
+    # A Singapore export opened in New York while the local date is still Jan 1.
+    if page.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone") == 'America/New_York':
+        travel = json.loads(first.read_text())
+        travel.update(date='2026-01-02', started='2026-01-01T16:30:00.000Z')
+        saved = folder / 'singapore.json'
+        saved.write_text(json.dumps(travel))
+        load([saved], '2026-01-01T17:30:00Z')
+        expect(page.get_by_role('heading', level=1)).to_have_text('Recall across time zones')
+        text.fill('Practice after one hour')
+        click('Submit and compare')
+        expect(page.get_by_text('24-hour attempts without hints: 0')).to_be_visible()
+        copy = download('Download updated exercise')
+        assert json.loads(copy.read_text())['attempts'][0]['date'] == '2026-01-01'
+        load([copy], '2026-01-02T17:30:00Z')
+        text.fill('Independent recall a day later')
+        click('Submit and compare')
+        expect(page.get_by_text('24-hour attempts without hints: 1')).to_be_visible()
+
+
 if __name__ == '__main__':
     with sync_playwright() as playwright, TemporaryDirectory() as tmp:
         browser = playwright.chromium.launch(executable_path=os.getenv('STANLEY_TEST_CHROMIUM'))
