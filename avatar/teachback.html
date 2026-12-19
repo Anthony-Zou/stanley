@@ -59,7 +59,7 @@ function start(){
  button('Use sample',()=>{if(!source.value||confirm('Replace your passage with the sample?'))source.value=sample})
  const d=add('details','');d.style.marginTop='16px';add('summary','Review saved exercises',d)
  const file=add('input','',d);file.type='file';file.accept='.json';file.setAttribute('aria-label','Load exercise file')
- add('small','Select one file to practice or up to 20 files for a review queue. Choose the latest copy of each exercise. The queue stays in this tab until you leave or refresh.',d)
+ add('small','Select one file to practice or up to 20 files for a review queue. If one copy contains the full history of another, only the longer history is used. Your files stay unchanged. The queue stays in this tab until you leave or refresh.',d)
  file.multiple=true
  let selection=0
  file.onchange=async()=>{
@@ -77,10 +77,15 @@ function start(){
     const text=await f.text()
     if(!current())return
     const item=restore(JSON.parse(text))
-    if(loaded.some(x=>x.started===item.started&&x.source===item.source&&x.first===item.first)){
-     error('Choose only one copy of each exercise. Use the latest download.');return
+    const index=loaded.findIndex(x=>x.started===item.started&&x.source===item.source&&x.first===item.first)
+    if(index<0){loaded.push(item);continue}
+    const copy=completeCopy(loaded[index],item)
+    if(!copy){
+     error('These copies have different histories. Choose only one copy of each exercise. No files were changed.')
+     file.value=''
+     return
     }
-    loaded.push(item)
+    loaded[index]=copy
    }
   }catch{
    if(current()){error('Could not read the selection. Choose valid exercise files up to 6 MB each.');file.value=''}
@@ -91,6 +96,14 @@ function start(){
   queue=loaded
   showQueue()
  }
+}
+// restore() normalizes the fields and their order. Never splice separate histories.
+function completeCopy(a,b){
+ const [shorter,longer]=a.attempts.length<=b.attempts.length?[a,b]:[b,a]
+ const count=shorter.attempts.length
+ if(!shorter.started&&count!==longer.attempts.length)return null
+ const prefix={...longer,attempts:longer.attempts.slice(0,count)}
+ return JSON.stringify(shorter)===JSON.stringify(prefix)?longer:null
 }
 function dueFor(item){
  return reviewDue(item.attempts.length?item.attempts.at(-1).at:item.started)

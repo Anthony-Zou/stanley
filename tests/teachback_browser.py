@@ -85,9 +85,17 @@ def exercise(page, folder):
     two = download('Download and return to queue')
     attempt = json.loads(two.read_text())['attempts'][0]
     assert 'beforeHint' not in attempt and attempt['hint'] is False
-    load([one, two], '2026-01-02T02:01:00Z')
+    # Selecting the original and its update must not schedule a second review.
+    load([one, first, two], '2026-01-02T02:01:00Z')
     expect(page.get_by_text('Ready: 0 · Upcoming: 2')).to_be_visible()
-    load([one], '2026-01-03T02:01:00Z')
+    conflict = json.loads(one.read_text())
+    conflict['attempts'][0]['answer'] = 'A competing recollection'
+    alternate = folder / 'alternate.json'
+    alternate.write_text(json.dumps(conflict))
+    load([first, alternate, one], '2026-01-02T02:02:00Z')
+    expect(page.get_by_role('alert')).to_contain_text('different histories')
+    expect(page.locator('body')).not_to_contain_text('A competing recollection')
+    load([first, one], '2026-01-03T02:01:00Z')
     expect(page.locator('body')).not_to_contain_text('Sales fell.')
     text.fill('Private draft')
     click('Show review question')

@@ -350,7 +350,34 @@ async function main(){
  }
  const earlier={...d,title:'Earlier topic',started:new Date(Date.parse(d.started)-1000).toISOString()}
  const later={...d,title:'Later topic',started:time.toISOString(),date:'2027-03-14'}
- await batch(d,saved)
+ // Only identical histories and strict extensions can be collapsed safely.
+ for(const copies of [[d,saved,second],[second,d,saved],[saved,second,second,d]]){
+  await batch(...copies,later)
+  assert(contents().includes('Ready: 1')&&contents().includes('Upcoming: 1'))
+  assert(!contents().includes(d.title)&&!contents().includes(d.source))
+  click(0)
+  assert(!contents().includes(saved.attempts[0].answer))
+  enter('New recall');click(0);backToQueue()
+  const result=JSON.parse(await blob.text())
+  assert.deepEqual(result.attempts.slice(0,2),second.attempts)
+  assert.equal(result.attempts.length,3)
+ }
+ for(const conflict of [
+  {...saved,question:'Another question'},
+  {...saved,revision:'Another revision'},
+  {...saved,attempts:[{...saved.attempts[0],answer:'Another answer'}]},
+  {...saved,attempts:[{...saved.attempts[0],marks:[true,true,true]}]}
+ ]){
+  await batch(second,conflict,d)
+  assert.match(roots['#err'].textContent,/one copy/)
+  assert(!contents().includes(d.source))
+ }
+ const legacyBlank={...old}
+ delete legacyBlank.answer
+ delete legacyBlank.answered
+ await batch(legacyBlank,old)
+ assert.match(roots['#err'].textContent,/one copy/)
+ await batch(old,{...old,answer:'A different legacy answer'})
  assert.match(roots['#err'].textContent,/one copy/)
  await batch(d,{})
  assert.match(roots['#err'].textContent,/Could not read/)
