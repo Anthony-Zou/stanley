@@ -1,0 +1,112 @@
+"""Optional offline smoke test. Run python tests/teachback_browser.py with Playwright
+and Chromium installed. Set STANLEY_TEST_CHROMIUM to use a local executable.
+"""
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import expect, sync_playwright
+
+
+PAGE = Path(__file__).resolve().parents[1] / 'avatar' / 'teachback.html'
+URL = 'http://localhost:7788/teachback.html'
+
+
+def exercise(page, folder):
+    def click(name):
+        page.get_by_role('button', name=name, exact=True).click()
+
+    def download(button):
+        with page.expect_download() as event:
+            click(button)
+        file = event.value
+        path = folder / file.suggested_filename
+        assert not path.exists()
+        file.save_as(path)
+        return path
+
+    def load(paths, instant):
+        page.clock.set_fixed_time(instant)
+        page.reload()
+        page.get_by_text('Review saved exercises').click()
+        page.get_by_label('Load exercise file').set_input_files(paths)
+
+    page.clock.set_fixed_time('2026-01-01T02:00:00Z')
+    page.goto(URL)
+    text = page.locator('textarea')
+    source = 'Revenue fell 12% in June. The cause is unknown.'
+    text.first.fill(source)
+    text.last.fill('Summer report')
+    click('Hide passage and explain')
+    expect(page.locator('body')).not_to_contain_text(source)
+    text.fill('Revenue fell 18%.')
+    click('Show follow-up question')
+    expect(page.get_by_text(source, exact=True)).to_be_visible()
+    expect(page.locator('p').filter(has_text='18%')).to_have_count(1)
+    text.first.fill('Revenue declined 12% for unknown reasons.')
+    text.last.fill('What changed in June?')
+    click('Compare explanations')
+    first = download('Download exercise')
+
+    # Make a second, untitled card due one second later.
+    other = json.loads(first.read_text())
+    other.update(title='', started='2026-01-01T02:00:01.000Z', source='Orders rose 8%.',
+                 first='More orders.', revision='Orders grew by 8%.', question='How much?')
+    second = folder / 'other.json'
+    second.write_text(json.dumps(other))
+    load([second, first], '2026-01-02T01:59:59Z')
+    expect(page.get_by_text('Ready: 0 · Upcoming: 2')).to_be_visible()
+    page.clock.set_fixed_time('2026-01-02T02:00:00Z')
+    click('Check again')
+    expect(page.get_by_text('Ready: 1 · Upcoming: 1')).to_be_visible()
+    click('Review next')
+    expect(page.get_by_role('checkbox')).not_to_be_checked()
+    expect(page.locator('body')).not_to_contain_text('Summer report')
+    text.fill('Sales fell.')
+    page.get_by_role('checkbox').check()
+    click('Show title as hint')
+    text.fill('Sales fell in June.')
+    click('Show review question')
+    text.fill('Revenue fell in June.')
+    click('Submit and compare')
+    expect(page.get_by_text('24-hour attempts without hints: 0')).to_be_visible()
+    page.clock.set_fixed_time('2026-01-02T02:00:01Z')
+    one = download('Download and return to queue')
+    attempt = json.loads(one.read_text())['attempts'][0]
+    assert attempt['beforeHint'] == 'Sales fell.' and attempt['hint'] is True
+    assert attempt['answer'] == 'Revenue fell in June.'
+    click('Review next')
+    expect(page.get_by_role('checkbox')).not_to_be_checked()
+    expect(page.locator('body')).not_to_contain_text('Orders')
+    text.fill('Orders grew.')
+    click('Submit and compare')
+    expect(page.get_by_text('24-hour attempts without hints: 1')).to_be_visible()
+    two = download('Download and return to queue')
+    attempt = json.loads(two.read_text())['attempts'][0]
+    assert 'beforeHint' not in attempt and attempt['hint'] is False
+    load([one, two], '2026-01-02T02:01:00Z')
+    expect(page.get_by_text('Ready: 0 · Upcoming: 2')).to_be_visible()
+    load([one], '2026-01-03T02:01:00Z')
+    expect(page.locator('body')).not_to_contain_text('Sales fell.')
+    text.fill('Private draft')
+    click('Show review question')
+    text.fill('Final answer')
+    click('Submit and compare')
+    updated = download('Download updated exercise')
+    assert 'Private draft' not in updated.read_text()
+    assert json.loads(updated.read_text())['attempts'][0]['beforeHint'] == 'Sales fell.'
+
+
+if __name__ == '__main__':
+    with sync_playwright() as playwright, TemporaryDirectory() as tmp:
+        browser = playwright.chromium.launch(executable_path=os.getenv('STANLEY_TEST_CHROMIUM'))
+        page = browser.new_page(offline=True, accept_downloads=True, service_workers='block',
+                                timezone_id=os.getenv('TZ', 'Asia/Singapore'))
+        page.set_default_timeout(5000)
+        # Fulfill from disk. Never contact a running Stanley instance.
+        page.route('**/*', lambda r: r.fulfill(path=PAGE, content_type='text/html')
+                   if r.request.url == URL else r.abort())
+        exercise(page, Path(tmp))
+        print('PASS: offline Chromium', browser.version, 'recall and download round trip')
+        browser.close()

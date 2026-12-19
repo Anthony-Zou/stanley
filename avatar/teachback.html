@@ -7,6 +7,7 @@
 #page>div{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}
 #page>div span{flex:1;min-width:120px}
 #page>div button{padding:5px 10px}
+input[type=checkbox]{width:auto;margin:0 8px;vertical-align:middle}
 button[aria-pressed=true]{background:#185c4f;color:white}
 </style>
 <header>Stanley <small>Teach it back</small></header>
@@ -43,27 +44,86 @@ function need(...elements){
 }
 function quote(title,text){add('h2',title);add('blockquote',text)}
 const criteria=['Accurate conclusion','Specific evidence','Limits explained']
+let queue=[]
+const reviewed=new Set()
 function start(){
+ reviewed.clear()
+ queue=[]
  card={};screen(1,'What does the passage claim?')
  add('p','Paste a short excerpt from a report. Read it once, then explain it to someone who has never seen it. The next step hides the text.')
  const source=field('Original passage','',5)
  const title=field('Review title (optional, up to 60 characters)','',1)
  title.maxLength=60
- add('small','You will see this title before you try to recall the passage. Use a topic like "June sales" and leave out numbers and conclusions.')
+ add('small','Use a topic like "June sales" without giving away the conclusion. During recall, you can reveal the title as a hint.')
  button('Hide passage and explain',()=>{if(need(source)){card.title=title.value.trim();card.source=source.value.trim();attempt()}})
  button('Use sample',()=>{if(!source.value||confirm('Replace your passage with the sample?'))source.value=sample})
- const d=add('details','');d.style.marginTop='16px';add('summary','Review a saved exercise',d)
+ const d=add('details','');d.style.marginTop='16px';add('summary','Review saved exercises',d)
  const file=add('input','',d);file.type='file';file.accept='.json';file.setAttribute('aria-label','Load exercise file')
+ add('small','Select one file to practice or up to 20 files for a review queue. Choose the latest copy of each exercise. The queue stays in this tab until you leave or refresh.',d)
+ file.multiple=true
+ let selection=0
  file.onchange=async()=>{
-  const f=file.files[0];if(!f)return
+  const id=++selection, files=Array.from(file.files)
+  const current=()=>file.isConnected&&id===selection&&files[0]===file.files[0]
+  if(!files.length)return
+  $('#err').textContent=''
+  if(files.length>20||files.reduce((n,f)=>n+f.size,0)>12000000){
+   error('Choose up to 20 files totaling at most 12 MB.');return
+  }
+  const loaded=[]
   try{
-   if(f.size>4000000)throw Error()
-   const loaded=restore(JSON.parse(await f.text()))
-   if(!file.isConnected||file.files[0]!==f)return
-   if((source.value||title.value)&&!confirm('Discard your unsaved work and open this exercise?')){file.value='';return}
-   card=loaded;blind()
-  }catch{error('Could not read this file. Choose a valid JSON file saved from this exercise.');file.value=''}
+   for(const f of files){
+    if(f.size>6000000)throw Error()
+    const text=await f.text()
+    if(!current())return
+    const item=restore(JSON.parse(text))
+    if(loaded.some(x=>x.started===item.started&&x.source===item.source&&x.first===item.first)){
+     error('Choose only one copy of each exercise. Use the latest download.');return
+    }
+    loaded.push(item)
+   }
+  }catch{
+   if(current()){error('Could not read the selection. Choose valid exercise files up to 6 MB each.');file.value=''}
+   return
+  }
+  if((source.value||title.value)&&!confirm('Discard your unsaved work and open the selection?'))return
+  if(loaded.length===1){card=loaded[0];blind();return}
+  queue=loaded
+  showQueue()
  }
+}
+function dueFor(item){
+ return reviewDue(item.attempts.length?item.attempts.at(-1).at:item.started)
+}
+function showQueue(){
+ screen(5,'Review queue')
+ const pending=queue.filter(item=>item.attempts.length<100)
+ const timed=pending.filter(item=>dueFor(item)!==null).sort((a,b)=>dueFor(a)-dueFor(b))
+ const now=new Date().getTime()
+ const ready=timed.filter(item=>dueFor(item)<=now)
+ add('p','Ready: '+ready.length+' · Upcoming: '+(timed.length-ready.length))
+ add('small','Unknown time: '+(pending.length-timed.length)+' · Attempt limit reached: '+(queue.length-pending.length))
+ if(timed.length<pending.length)add('p','Open undated files individually to start a new interval.')
+ if(ready.length){
+  add('p','Start with the oldest due exercise. Download each updated file after answering.')
+  button('Review next',()=>{card=ready[0];blind()})
+ }else if(timed.length){
+  add('p','Next review: '+formatDue(dueFor(timed[0])))
+  button('Check again',showQueue)
+ }
+ if(reviewed.size){
+  const copies=add('details','')
+  add('summary','Download reviewed exercises again ('+reviewed.size+')',copies)
+  add('small','Check your downloads before leaving or refreshing. This tab keeps the latest copy of each reviewed exercise in order of first completion.',copies)
+  let number=0
+  for(const item of reviewed){
+   const retry=add('button','Download again · Exercise '+(++number),copies)
+   retry.onclick=()=>downloadExercise(item)
+  }
+ }
+ button('Leave queue',()=>{
+  if(!reviewed.size||confirm('Leave the queue? Check that your updated files are saved. You cannot retry these downloads after leaving.'))start()
+ })
 }
 function attempt(){
  screen(2,'Explain it in your own words')
@@ -71,16 +131,74 @@ function attempt(){
  const e=field('Your first explanation','',5)
  button('Show follow-up question',()=>{if(need(e)){card.first=e.value.trim();challenge()}})
 }
+function comparableText(text){
+ // Keep signs, units and decimal points. Ignore layout and outer quotation marks.
+ return text.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ').trim()
+  .replace(/^["“”'‘’]|["“”'‘’]$/gu,'').trim()
+}
+function reportFigures(text){
+ // Compare English report figures as strings to preserve large integers.
+ const pattern=/[+−-]?(?:(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)(?:[ \t]*(%|percentage points?\b|percent\b))?/gi
+ return Array.from(text.normalize('NFKC').matchAll(pattern),match=>{
+  let raw=match[0]
+  // In compact ranges such as 2024-2025 the hyphen separates endpoints.
+  if(raw.startsWith('-') && /[\d%]/.test(match.input[match.index-1]||''))raw=raw.slice(1)
+  const unit=match[1] ? (/^percentage/i.test(match[1])?'pp':'%') : ''
+  const [whole,fraction='']=raw.replace(/[^\d.]/g,'').split('.')
+  const digits=(whole||'0').replace(/^0+(?=\d)/,'')
+  const decimals=fraction.replace(/0+$/,'')
+  const sign=/^[-−]/.test(raw)&&(digits!=='0'||decimals)?'-':''
+  return {raw,key:sign+digits+(decimals?'.'+decimals:'')+unit}
+ })
+}
+// Only compare simple percentage changes. Keep the source clause verbatim.
+function metricChanges(text){
+ const changes=[]
+ const pattern=/^(revenue|sales|costs|profit|expenses|orders|users)\s+(rose|grew|increased|fell|decreased|declined|dropped)\s+(?:by\s+)?([+−-]?(?:\d+(?:\.\d+)?|\.\d+)\s*(?:%|percent))$/i
+ for(const clause of text.split(/[;!?\n]|[.,](?!\d)|\b(?:and|but|while)\b/i)){
+  const quote=clause.trim(), match=pattern.exec(quote)
+  if(!match)continue
+  const [figure]=reportFigures(match[3])
+  const rising=/^(rose|grew|increased)$/i.test(match[2])
+  changes.push({metric:match[1].toLowerCase(),figure,rising,quote})
+ }
+ return changes
+}
+function metricQuestion(first,source){
+ const reported=metricChanges(source)
+ const words=source.toLowerCase().match(/[a-z]+/g)||[]
+ for(const claim of metricChanges(first)){
+  if(words.filter(word=>word===claim.metric).length!==1)continue
+  const same=reported.find(item=>item.metric===claim.metric)
+  if(!same)continue
+  if(same.figure.key===claim.figure.key){
+   // Zero has no direction. A negative sign and a change verb can be ambiguous.
+   if(same.rising!==claim.rising&&claim.figure.key!=='0%'&&!claim.figure.key.startsWith('-'))
+    return 'The passage says “'+same.quote+'”. Which direction did '+claim.metric+' move?'
+   continue
+  }
+  if(!reported.some(item=>item.metric!==claim.metric&&item.figure.key===claim.figure.key))continue
+  return 'The passage says “'+same.quote+'”. Which metric does '+claim.figure.raw+' refer to?'
+ }
+}
+function figureQuestion(first,source){
+ const evidence=new Set(reportFigures(source).map(n=>n.key))
+ const claims=reportFigures(first)
+ const number=claims.find(n=>!evidence.has(n.key))
+ if(number)return 'I could not match "'+number.raw.slice(0,32)+'" to a figure in the passage. What units, baseline or calculation did you use?'
+ return metricQuestion(first,source)
+}
 function probe(first,source){
+ const original=comparableText(source)
+ if(original.length>=24 && comparableText(first)===original)
+  return 'Your wording matches the passage. How would you explain the main point and its evidence in your own words to someone who has never read it?'
  const cause=/\b(causes?|caused|causing|because|led to|leads? to|resulted in|results? in|due to|drove|drives?|triggered|thanks to)\b/i
  const absolute=/\b(always|never|everyone|all|certainly|guarantee[sd]?|must|definitely)\b/i
- const nums=s=>s.normalize('NFKC').match(/\d+(?:\.\d+)?%?/g)||[]
- const evidence=new Set(nums(source)), claims=nums(first)
- const number=claims.find(n=>!evidence.has(n))
- if(number)return 'The passage does not explicitly mention "'+number.slice(0,32)+'". What units, baseline or calculation did you use?'
+ const question=figureQuestion(first,source)
+ if(question)return question
  if(cause.test(first))return 'What evidence would distinguish this cause from other possible explanations?'
  if(absolute.test(first))return 'Does the passage support such a broad claim?'
- if(evidence.size&&!claims.length)return 'Which figure best supports your explanation, and what is the baseline?'
+ if(reportFigures(source).length&&!reportFigures(first).length)return 'Which figure best supports your explanation, and what is the baseline?'
  return 'Which part of your explanation needs evidence beyond the passage?'
 }
 function challenge(){
@@ -88,16 +206,39 @@ function challenge(){
  quote('Your first explanation',card.first)
  add('p',probe(card.first,card.source))
  quote('Original passage',card.source)
- add('small','This question is based on keywords and numbers. It may miss your point. Flag any claims the passage leaves unresolved.')
+ add('small','This question is based on wording and numbers. It may miss your point. Flag any claims the passage leaves unresolved.')
  const revision=field('Revised explanation, including what remains uncertain')
  const question=field('One question to revisit tomorrow', '',2)
  button('Compare explanations',()=>{if(need(revision,question)){
  Object.assign(card,{revision:revision.value.trim(),question:question.value.trim(),date:day(),started:new Date().toISOString(),attempts:[]});review()}})
 }
+function reviewDue(previous){
+ return previous ? Date.parse(previous)+86400000 : null
+}
+function formatDue(due){
+ // Round the suggested time up so following it never starts a review early.
+ const suggested=new Date(Math.ceil(due/60000)*60000)
+ return suggested.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',
+  hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'})
+}
+function showReviewTime(openedAt){
+ const due=dueFor(card)
+ if(due===null){
+  add('p','Review time unknown. Submit a practice answer to start a new interval.')
+  return
+ }
+ if(openedAt && Date.parse(openedAt)>=due){
+  add('p','Ready for a 24-hour review. Answer without a hint to count this attempt.')
+  return
+ }
+ add('p','Next review: '+formatDue(due))
+ if(openedAt)add('small','Practice only. Submitting now restarts the 24 hours. To wait, reopen your saved file at the time above.')
+}
 function review(){
- screen(4,'Save your exercise for tomorrow')
+ screen(4,'Save your exercise for review')
  quote('Original passage',card.source);quote('Your first explanation',card.first);quote('Revised explanation',card.revision);quote('Review question',card.question)
- add('p','Download the file. Tomorrow, open this page and load the latest copy. Your earlier answers stay hidden until you submit. You can reveal the question as a hint.')
+ showReviewTime()
+ add('p','Download the file. At review time, open this page and load the latest copy. Your earlier answers stay hidden until you submit. You can reveal the title or question as a hint.')
  button('Download exercise',save);button('Try recall now',blind)
 }
 function validText(t){
@@ -124,7 +265,7 @@ function restore(d){
   [{answer:d.answer,date:d.answered,at:null,hint:null}]:[]):d.attempts
  if(!Array.isArray(raw)||raw.length>100)throw Error()
  let prev=date, last=started
- const attempts=raw.map(({answer,date,at,hint,marks,openedAt})=>{
+ const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint})=>{
   if(marks!==undefined&&(!Array.isArray(marks)||marks.length!==criteria.length||
      marks.some(m=>m!==null&&typeof m!=='boolean')))throw Error()
   if(openedAt!==undefined&&(!validInstant(openedAt)||!at||openedAt>at||(last&&openedAt<last)))throw Error()
@@ -137,17 +278,24 @@ function restore(d){
   }
   prev=date
   const entry={answer,date,at,hint}
+  if(beforeHint!==undefined){
+   if(hint!==true||!validText(beforeHint))throw Error()
+   entry.beforeHint=beforeHint
+  }
   if(marks!==undefined)entry.marks=marks
   if(openedAt!==undefined)entry.openedAt=openedAt
   return entry
  })
  return {title,source,first,revision,question,date,started,attempts}
 }
-function save(){
- const blob=new Blob([JSON.stringify({...card,format:'stanley-l01-v3'},null,2)],{type:'application/json'})
+function save(){downloadExercise(card)}
+function downloadExercise(item){
+ const blob=new Blob([JSON.stringify({...item,format:'stanley-l01-v3'},null,2)],{type:'application/json'})
  const a=document.createElement('a')
  a.href=URL.createObjectURL(blob)
- a.download='Stanley-L01-'+card.date+'-r'+card.attempts.length+'.json'
+ // Distinguish same-day exports without exposing the exercise title.
+ const suffix=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('')
+ a.download='Stanley-L01-'+item.date+'-r'+item.attempts.length+'-'+suffix+'.json'
  document.body.append(a);a.click();a.remove()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -161,11 +309,23 @@ function blind(){
  if(card.attempts.length>=100){compare();return}
  const openedAt=new Date().toISOString(), opened=day(), same=card.date===opened
  screen(5,same?'Same-day practice':'Recall on a later day')
- if(card.title)quote('Review title',card.title)
+ showReviewTime(openedAt)
  add('small','First exercise on '+card.date+' · '+timing(new Date().toISOString()))
- add('p','Recall the claim, evidence and uncertainties from memory. Revealing the question marks this attempt as assisted.')
+ add('p','Recall the claim, evidence and uncertainties from memory. Revealing the title or review question marks this attempt as assisted.')
  const answer=field('Your answer from memory','',5)
- let hint=false
+ const keep=add('input','',add('label','Include my draft from before the first hint in the downloaded file'))
+ keep.type='checkbox'
+ keep.checked=false
+ let hint=false, questionShown=false, titleShown=false, beforeHint
+ function reveal(label,text){
+  if(!hint){
+   if(keep.checked&&answer.value.trim())beforeHint=answer.value.trim()
+   keep.disabled=true
+   hint=true
+  }
+  quote(label,text)
+  answer.focus()
+ }
  button('Submit and compare',()=>{
   if(!need(answer))return
   const at=new Date().toISOString()
@@ -173,13 +333,16 @@ function blind(){
   if(at<openedAt||openedAt<(recent?.at||card.started||'')||opened<(recent?.date||card.date)){
    error('Your device clock is earlier than the last entry. Check the date and time zone.');return
   }
-  card.attempts.push({answer:answer.value.trim(),date:opened,at,hint,openedAt})
+  card.attempts.push({answer:answer.value.trim(),date:opened,at,hint,openedAt,beforeHint})
   compare()
  })
  button('Show review question',()=>{
-  if(hint)return
-  hint=true;quote('Hint used',card.question)
-  answer.focus()
+  if(questionShown)return
+  questionShown=true;reveal('Hint used',card.question)
+ })
+ if(card.title)button('Show title as hint',()=>{
+  if(titleShown)return
+  titleShown=true;reveal('Review title',card.title)
  })
 }
 function intervalLabel(item,previous){
@@ -190,6 +353,23 @@ function intervalLabel(item,previous){
 function marksLabel(marks){
  if(!marks||marks.every(v=>v===null))return 'Not rated yet'
  return criteria.map((label,i)=>label+' '+(marks[i]===null?'Unrated':marks[i]?'Yes':'No')).join(' · ')
+}
+function delayedSummary(){
+ const eligible=card.attempts.filter((attempt,i)=>{
+  const previous=i===0?card.started:card.attempts[i-1].at
+  return attempt.hint===false && previous && attempt.openedAt &&
+   Date.parse(attempt.openedAt)>=reviewDue(previous)
+ })
+ add('h2','24-hour attempts without hints: '+eligible.length)
+ add('small','Only attempts started at least 24 hours after your revision or most recent submission count. Using a hint resets the interval when you submit.')
+ if(!eligible.length)return ()=>{}
+ add('p','Your self-ratings for these attempts')
+ const rows=criteria.map(()=>add('p',''))
+ return ()=>rows.forEach((row,i)=>{
+  const yes=eligible.filter(a=>a.marks?.[i]===true).length
+  const no=eligible.filter(a=>a.marks?.[i]===false).length
+  row.textContent=criteria[i]+': '+yes+' yes, '+no+' no, '+(eligible.length-yes-no)+' unrated'
+ })
 }
 function assess(latest){
  add('h2','Rate your answer against the passage')
@@ -208,22 +388,33 @@ function assess(latest){
     latest.marks=marks
     status.textContent=marksLabel(marks)
     sync()
+    refreshSummary()
    }
    return btn
   })
   function sync(){buttons.forEach((btn,j)=>btn.setAttribute('aria-pressed',String(marks[i]===options[j])))}
   sync()
  })
+ const refreshSummary=delayedSummary()
+ refreshSummary()
 }
 function compare(){
  const total=card.attempts.length,latest=card.attempts[total-1]
  screen(5,latest.date===card.date?'Same-day comparison':'Later review')
  const label=a=>a.hint===null?'Hint use unknown':a.hint?'Hint used':'No hint'
+ if(card.title)quote('Review title',card.title)
  quote('Attempt '+total+' · '+label(latest),latest.answer)
+ if(latest.beforeHint)quote('Before the first hint',latest.beforeHint)
  add('small',latest.date+' · '+timing(latest.at))
  add('p',intervalLabel(latest,total>1?card.attempts[total-2].at:card.started))
  quote('Review question',card.question);quote('Original passage',card.source)
  quote('Your first explanation',card.first);quote('Revised explanation',card.revision)
+ const question=figureQuestion(latest.answer,card.source)
+ if(question){
+  add('h2','Check your figures')
+  add('p',question)
+  add('small','This wording check can miss context. Compare with the original passage before rating yourself.')
+ }
  assess(latest)
  if(total>1){
   const history=add('details','')
@@ -231,12 +422,18 @@ function compare(){
   card.attempts.slice(0,-1).forEach((a,i)=>{
    add('h2','Attempt '+(i+1)+' · '+a.date+' · '+label(a),history)
    add('blockquote',a.answer,history)
+   if(a.beforeHint){
+    add('h2','Before the first hint',history)
+    add('blockquote',a.beforeHint,history)
+   }
    add('small',marksLabel(a.marks),history)
   })
  }
  add('p','Times come from your device. The interval runs from the previous submission to the start of this attempt. For the first attempt it starts at your revision. Consider whether you reread the passage in between.')
+ if(total<100)showReviewTime()
  add('small',total===100?'You have reached the limit of 100 attempts. Download your history.':'Download the updated file. Load the latest copy next time to keep your full history.')
  button('Download updated exercise',save)
+ if(queue.length)button('Download and return to queue',()=>{save();reviewed.add(card);showQueue()})
  button('New exercise',()=>{if(confirm('Leave this exercise? You will lose any work you have not downloaded.'))start()})
 }
 start()
