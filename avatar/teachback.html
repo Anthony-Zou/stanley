@@ -70,26 +70,34 @@ function start(){
   if(files.length>20||files.reduce((n,f)=>n+f.size,0)>12000000){
    error('Choose up to 20 files totaling at most 12 MB.');return
   }
-  const loaded=[]
+  const groups=[], conflicts=new Set()
   try{
    for(const f of files){
     if(f.size>6000000)throw Error()
     const text=await f.text()
     if(!current())return
     const item=restore(JSON.parse(text))
-    const index=loaded.findIndex(x=>x.started===item.started&&x.source===item.source&&x.first===item.first)
-    if(index<0){loaded.push(item);continue}
-    const copy=completeCopy(loaded[index],item)
-    if(!copy){
-     error('These copies have different histories. Choose only one copy of each exercise. No files were changed.')
-     file.value=''
-     return
-    }
-    loaded[index]=copy
+    const index=groups.findIndex(x=>x.started===item.started&&x.source===item.source&&x.first===item.first)
+    if(index<0){groups.push(item);continue}
+    // Keep the identity of a conflicted group so later copies cannot reintroduce it.
+    if(conflicts.has(index))continue
+    const copy=completeCopy(groups[index],item)
+    if(copy)groups[index]=copy
+    else conflicts.add(index)
    }
   }catch{
    if(current()){error('Could not read the selection. Choose valid exercise files up to 6 MB each.');file.value=''}
    return
+  }
+  const loaded=groups.filter((_,index)=>!conflicts.has(index))
+  if(conflicts.size){
+   file.value=''
+   if(!loaded.length){
+    error('These copies have different histories. Choose only one copy of each exercise. No files were changed.')
+    return
+   }
+   if(!confirm('Conflicting exercises: '+conflicts.size+'\nRemaining exercises: '+loaded.length+
+    '\nSkip all copies of the conflicting exercises and open the rest? Your files will stay unchanged.'))return
   }
   if((source.value||title.value)&&!confirm('Discard your unsaved work and open the selection?'))return
   if(loaded.length===1){card=loaded[0];blind();return}

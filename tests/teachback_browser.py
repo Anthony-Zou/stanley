@@ -95,6 +95,19 @@ def exercise(page, folder):
     load([first, alternate, one], '2026-01-02T02:02:00Z')
     expect(page.get_by_role('alert')).to_contain_text('different histories')
     expect(page.locator('body')).not_to_contain_text('A competing recollection')
+    mixed = [alternate, one, first, two]
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    load(mixed, '2026-01-03T02:00:00Z')
+    expect(page.get_by_label('Load exercise file')).to_have_value('')
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.get_by_label('Load exercise file').set_input_files(mixed)
+    expect(page.get_by_label('Your answer from memory')).to_be_visible()
+    text.fill('Another independent answer')
+    click('Submit and compare')
+    clean = download('Download updated exercise')
+    assert json.loads(clean.read_text())['source'] == other['source']
+    assert 'A competing recollection' not in clean.read_text()
+    assert json.loads(alternate.read_text()) == conflict
     load([first, one], '2026-01-03T02:01:00Z')
     expect(page.locator('body')).not_to_contain_text('Sales fell.')
     text.fill('Private draft')

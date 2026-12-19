@@ -372,6 +372,26 @@ async function main(){
   assert.match(roots['#err'].textContent,/one copy/)
   assert(!contents().includes(d.source))
  }
+ // A later compatible copy must never bring a conflicting exercise back.
+ const fork={...saved,attempts:[{...saved.attempts[0],answer:'Private competing answer'}]}
+ const choices=[]
+ ctx.confirm=message=>{choices.push(message);return false}
+ await batch(saved,fork,second,earlier,later)
+ assert.equal(choices.length,1)
+ assert.match(choices[0],/Conflicting exercises: 1/)
+ assert.match(choices[0],/Remaining exercises: 2/)
+ assert(!choices[0].includes('Private competing answer')&&!choices[0].includes(d.title))
+ assert.equal(roots.h1.textContent,'What does the passage claim?')
+ ctx.confirm=()=>true
+ for(const group of [[saved,fork,second],[second,saved,fork],[fork,second,d]]){
+  await batch(earlier,...group,later)
+  assert(contents().includes('Ready: 1')&&contents().includes('Upcoming: 1'))
+  click(0);enter('Independent');click(0);backToQueue()
+  assert.equal(JSON.parse(await blob.text()).title,earlier.title)
+  assert(contents().includes('Ready: 0'))
+ }
+ await batch(saved,fork,earlier,{})
+ assert.match(roots['#err'].textContent,/Could not read/)
  const legacyBlank={...old}
  delete legacyBlank.answer
  delete legacyBlank.answered
