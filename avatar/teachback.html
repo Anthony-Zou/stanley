@@ -398,23 +398,35 @@ function marksLabel(marks){
  return criteria.map((label,i)=>label+' '+(marks[i]===null?'Unrated':marks[i]?'Yes':'No')).join(' · ')
 }
 function delayedSummary(){
- const delayed=card.attempts.filter((attempt,i)=>{
+ const reviews=card.attempts.filter((attempt,i)=>{
   const previous=i===0?card.started:card.attempts[i-1].at
-  return attempt.hint===false && previous && attempt.openedAt &&
+  return previous && attempt.openedAt &&
    Date.parse(attempt.openedAt)>=reviewDue(previous)
  })
+ const delayed=reviews.filter(a=>a.hint===false)
  const eligible=delayed.filter(a=>!a.noRecall)
  add('h2','24-hour attempts without hints: '+delayed.length)
  add('p','Of these, no recall: '+(delayed.length-eligible.length))
+ const assisted=reviews.filter(a=>a.hint===true)
+ add('p','24-hour attempts with hints: '+assisted.length+' · No recall after a hint: '+assisted.filter(a=>a.noRecall).length)
  add('small','Only attempts started at least 24 hours after your revision or most recent submission count. Using a hint resets the interval when you submit.')
  if(!eligible.length)return ()=>{}
- add('p','Your self-ratings for submitted answers')
+ add('h2','Your self-ratings for 24-hour answers without hints')
+ add('small','Only submitted answers count here. If you leave items blank, the rating stays incomplete unless you select No on another item.')
+ const totals=add('p','')
+ totals.setAttribute('aria-live','polite')
  const rows=criteria.map(()=>add('p',''))
- return ()=>rows.forEach((row,i)=>{
-  const yes=eligible.filter(a=>a.marks?.[i]===true).length
-  const no=eligible.filter(a=>a.marks?.[i]===false).length
-  row.textContent=criteria[i]+': '+yes+' yes, '+no+' no, '+(eligible.length-yes-no)+' unrated'
- })
+ return ()=>{
+  const allYes=eligible.filter(a=>criteria.every((_,i)=>a.marks?.[i]===true)).length
+  const needsWork=eligible.filter(a=>a.marks?.includes(false)).length
+  totals.textContent='All three rated Yes: '+allYes+' · At least one No: '+needsWork+
+   ' · Incomplete: '+(eligible.length-allYes-needsWork)
+  rows.forEach((row,i)=>{
+   const yes=eligible.filter(a=>a.marks?.[i]===true).length
+   const no=eligible.filter(a=>a.marks?.[i]===false).length
+   row.textContent=criteria[i]+': '+yes+' yes, '+no+' no, '+(eligible.length-yes-no)+' unrated'
+  })
+ }
 }
 function assess(latest){
  if(latest.noRecall){

@@ -191,7 +191,19 @@ async function main(){
  enter('Exact boundary');click(0)
  assert(contents().includes('24-hour attempts without hints: 1'))
  assert(contents().includes('Specific evidence: 0 yes, 0 no, 1 unrated'))
+ assert(contents().includes('24-hour attempts with hints: 1'))
+ const checkRatings=(allYes,needsWork,incomplete)=>{
+  assert(contents().includes('All three rated Yes: '+allYes+' · At least one No: '+needsWork+' · Incomplete: '+incomplete))
+ }
+ checkRatings(0,0,1)
  mark('Specific evidence Yes')
+ mark('Accurate conclusion Yes')
+ mark('Limits explained Yes')
+ checkRatings(1,0,0)
+ mark('Limits explained No')
+ checkRatings(0,1,0)
+ mark('Limits explained Unrated')
+ checkRatings(0,0,1)
  assert(contents().includes('Specific evidence: 1 yes, 0 no, 0 unrated'))
  click(0)
  const delayed=JSON.parse(await blob.text())
@@ -201,6 +213,9 @@ async function main(){
  time=new Date(2027,0,4,1,9)
  ctx.start();await load(JSON.stringify(delayed));click(1);enter('With a hint');click(0)
  assert(contents().includes('24-hour attempts without hints: 1'))
+ assert(contents().includes('24-hour attempts with hints: 2'))
+ mark('Accurate conclusion Yes');mark('Specific evidence Yes');mark('Limits explained Yes')
+ checkRatings(0,0,1)
  // A text-only title may state the conclusion. Each clue is optional.
  const spoiler={...d,title:'Revenue fell'}
  for(const hints of [[2],[2,1],[1,2]]){
@@ -233,6 +248,7 @@ async function main(){
   assert(contents().includes(d.source))
   assert(!contents().includes('Rate your answer'))
   assert(contents().includes('Of these, no recall: '+(assisted?0:1)))
+  assert(contents().includes('No recall after a hint: '+(assisted?1:0)))
   assert(!contents().includes('unrated'))
   click(0)
   const missed=JSON.parse(await blob.text()), item=missed.attempts[0]

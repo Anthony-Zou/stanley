@@ -82,6 +82,9 @@ def exercise(page, folder):
     text.fill('Orders grew.')
     click('Submit and compare')
     expect(page.get_by_text('24-hour attempts without hints: 1')).to_be_visible()
+    for criterion in ('Specific evidence', 'Accurate conclusion', 'Limits explained'):
+        click(criterion + ' Yes')
+    expect(page.get_by_text('All three rated Yes: 1 · At least one No: 0 · Incomplete: 0')).to_be_visible()
     two = download('Download and return to queue')
     attempt = json.loads(two.read_text())['attempts'][0]
     assert 'beforeHint' not in attempt and attempt['hint'] is False
@@ -126,7 +129,8 @@ def exercise(page, folder):
     page.once('dialog', lambda dialog: dialog.accept())
     click("I can't recall")
     expect(page.get_by_text('Of these, no recall: 1')).to_be_visible()
-    expect(page.get_by_text('Specific evidence: 0 yes, 0 no, 1 unrated')).to_be_visible()
+    expect(page.get_by_text('Specific evidence: 1 yes, 0 no, 0 unrated')).to_be_visible()
+    expect(page.get_by_text('All three rated Yes: 1 · At least one No: 0 · Incomplete: 0')).to_be_visible()
     missed = download('Download updated exercise')
     assert json.loads(missed.read_text())['attempts'][-1]['noRecall'] is True
     load([missed], '2026-01-03T03:01:00Z')
