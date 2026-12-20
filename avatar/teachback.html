@@ -76,7 +76,14 @@ function start(){
     if(f.size>6000000)throw Error()
     const text=await f.text()
     if(!current())return
-    const item=restore(JSON.parse(text))
+    const data=JSON.parse(text)
+    const version=typeof data?.format==='string'&&/^stanley-l01-v([1-9][0-9]*)$/.exec(data.format)
+    if(version&&Number(version[1])>4){
+     error('This selection contains a newer exercise format. Open it in an updated version of Stanley. No files were changed.')
+     file.value=''
+     return
+    }
+    const item=restore(data)
     const index=groups.findIndex(x=>x.started===item.started&&x.source===item.source&&x.first===item.first)
     if(index<0){groups.push(item);continue}
     // Keep the identity of a conflicted group so later copies cannot reintroduce it.
@@ -304,7 +311,7 @@ function restore(d){
  const title=d.title===undefined?'':d.title
  if(typeof title!=='string'||title.length>60)throw Error()
  const legacy=format==='stanley-l01-v1'
- if(!legacy&&!['stanley-l01-v2','stanley-l01-v3'].includes(format))throw Error()
+ if(!legacy&&!['stanley-l01-v2','stanley-l01-v3','stanley-l01-v4'].includes(format))throw Error()
  const started=legacy?null:d.started
  if(started===null ? date>day() : !validInstant(started)||!possibleDay(date,started))throw Error()
  const raw=legacy?(('answer' in d||'answered' in d)?
@@ -351,12 +358,15 @@ function restore(d){
 }
 function save(){downloadExercise(card)}
 function downloadExercise(item){
- const blob=new Blob([JSON.stringify({...item,format:'stanley-l01-v3'},null,2)],{type:'application/json'})
+ // Older v3 readers silently discard these fields when saving a history.
+ const extended=item.attempts.some(a=>a.beforeHint||a.noRecall||a.usedNotes||a.nextQuestion)
+ const format=extended?'stanley-l01-v4':'stanley-l01-v3'
+ const blob=new Blob([JSON.stringify({...item,format},null,2)],{type:'application/json'})
  const a=document.createElement('a')
  a.href=URL.createObjectURL(blob)
  // Distinguish same-day exports without exposing the exercise title.
  const suffix=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('')
- a.download='Stanley-L01-'+item.date+'-r'+item.attempts.length+'-'+suffix+'.json'
+ a.download='Stanley-L01-'+(extended?'v4-':'')+item.date+'-r'+item.attempts.length+'-'+suffix+'.json'
  document.body.append(a);a.click();a.remove()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -561,6 +571,7 @@ function compare(){
  add('p','Times come from your device. The interval runs from the previous submission to the start of this attempt. For the first attempt it starts at your revision. Consider whether you reread the passage in between.')
  if(total<100)showReviewTime()
  add('small',total===100?'You have reached the limit of 100 attempts. Download your history.':'Download the updated file. Load the latest copy next time to keep your full history.')
+ add('small','Keep this version of Stanley to reopen v4 downloads. Older versions cannot read them.')
  button('Download updated exercise',save)
  if(queue.length)button('Download and return to queue',()=>{save();reviewed.add(card);showQueue()})
  button('New exercise',()=>{if(confirm('Leave this exercise? You will lose any work you have not downloaded.'))start()})

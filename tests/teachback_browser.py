@@ -73,6 +73,8 @@ def exercise(page, folder, url=URL):
     follow = 'What could explain the June decline?'
     page.get_by_label('Question for next time', exact=False).fill(follow)
     assisted = download('Download updated exercise')
+    assert assisted.name.startswith('Stanley-L01-v4-')
+    assert json.loads(assisted.read_text())['format'] == 'stanley-l01-v4'
     assert json.loads(assisted.read_text())['question'] == 'What changed in June?'
     load([assisted], '2026-01-03T02:00:00Z')
     expect(notes).not_to_be_checked()
@@ -131,6 +133,7 @@ def exercise(page, folder, url=URL):
     expect(page.get_by_text('Specific evidence: 1 yes, 0 no, 0 unrated')).to_be_visible()
     expect(page.locator('body')).not_to_contain_text('Summer report')
     expect(page.locator('body')).not_to_contain_text('Orders grew.')
+    assert json.loads(two.read_text())['format'] == 'stanley-l01-v3'
     attempt = json.loads(two.read_text())['attempts'][0]
     assert 'beforeHint' not in attempt and attempt['hint'] is False
     # Selecting the original and its update must not schedule a second review.

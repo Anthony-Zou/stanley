@@ -140,6 +140,7 @@ async function main(){
  for(const [a,s,key] of [['Sales rose 18%','20%','baseline'],['Sales always rise','rise','broad claim'],['rise','20%','figure'],['rise','rise','beyond']])assert(ctx.probe(a,s).includes(key))
  enter('The advertising campaign may have contributed.','What else might explain the increase?');click(0);click(0)
  const raw=await blob.text(),d=JSON.parse(raw)
+ assert.equal(d.format,'stanley-l01-v3')
  const nextReview=()=>contents().split('Next review: ')[1]?.split('\n')[0]
  const formatted=date=>date.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',
   hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'})
@@ -249,6 +250,7 @@ async function main(){
  assert(!contents().includes('Your self-ratings for 24-hour answers without hints'))
  click(0)
  const helped=JSON.parse(await blob.text())
+ assert.equal(helped.format,'stanley-l01-v4')
  assert.equal(helped.attempts[0].hint,true)
  assert.equal(ctx.restore(helped).attempts[0].usedNotes,true)
  for(const bad of [{hint:false},{usedNotes:'yes'},{usedNotes:false}]){
@@ -290,6 +292,7 @@ async function main(){
   assert(!contents().includes('unrated'))
   click(0)
   const missed=JSON.parse(await blob.text()), item=missed.attempts[0]
+  assert.equal(missed.format,'stanley-l01-v4')
   assert.equal(item.noRecall,true)
   assert.equal(item.hint,assisted)
   assert.equal(item.marks,undefined)
@@ -319,6 +322,7 @@ async function main(){
   assert(contents().includes('24-hour attempts without hints: 0'))
   click(0)
   const record=JSON.parse(await blob.text()), entry=record.attempts[0]
+  assert.equal(record.format,'stanley-l01-v4')
   assert.equal(entry.beforeHint,'Initial recollection')
   assert.equal(entry.answer,'Final response')
   assert.equal(entry.hint,true)
@@ -339,6 +343,8 @@ async function main(){
  const next='Which period was the baseline?'
  follow.value=next;follow.oninput();click(0)
  const revised=JSON.parse(await blob.text())
+ assert.equal(revised.format,'stanley-l01-v4')
+ assert.equal(ctx.restore({...revised,format:'stanley-l01-v3'}).attempts[0].nextQuestion,next)
  assert.equal(revised.question,d.question)
  assert.equal(revised.attempts[0].nextQuestion,next)
  for(const bad of [' ',true,'x'.repeat(501)]){
@@ -349,6 +355,7 @@ async function main(){
  click(1);assert(contents().includes(next)&&!contents().includes(d.question))
  enter('June against May');click(0);click(0)
  const carried=JSON.parse(await blob.text())
+ assert.equal(carried.format,'stanley-l01-v4')
  assert.equal(carried.attempts[1].hint,true)
  assert.deepEqual(carried.attempts[0],revised.attempts[0])
  ctx.start();await load(JSON.stringify(carried));click(1)
@@ -480,6 +487,9 @@ async function main(){
  assert.match(roots['#err'].textContent,/one copy/)
  await batch(old,{...old,answer:'A different legacy answer'})
  assert.match(roots['#err'].textContent,/one copy/)
+ await batch(d,{...d,format:'stanley-l01-v10'})
+ assert.match(roots['#err'].textContent,/newer exercise format/)
+ assert(!contents().includes(d.source))
  await batch(d,{})
  assert.match(roots['#err'].textContent,/Could not read/)
  await batch(...Array(21).fill(d))
