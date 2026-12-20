@@ -238,6 +238,22 @@ async function main(){
  assert(contents().includes('24-hour attempts with hints: 2'))
  mark('Accurate conclusion Yes');mark('Specific evidence Yes');mark('Limits explained Yes')
  checkRatings(0,0,1)
+ // Reporting outside help should survive export without storing the notes.
+ ctx.start();await load(raw)
+ const notes=all().find(e=>e.id==='usedNotes')
+ assert(notes&&!notes.checked)
+ notes.checked=true
+ enter('I checked the report.');click(0)
+ assert(contents().includes('24-hour attempts without hints: 0'))
+ assert(contents().includes('24-hour attempts with hints: 1'))
+ assert(!contents().includes('Your self-ratings for 24-hour answers without hints'))
+ click(0)
+ const helped=JSON.parse(await blob.text())
+ assert.equal(helped.attempts[0].hint,true)
+ assert.equal(ctx.restore(helped).attempts[0].usedNotes,true)
+ for(const bad of [{hint:false},{usedNotes:'yes'},{usedNotes:false}]){
+  assert.throws(()=>ctx.restore({...helped,attempts:[{...helped.attempts[0],...bad}]}))
+ }
  // A text-only title may state the conclusion. Each clue is optional.
  const spoiler={...d,title:'Revenue fell'}
  for(const hints of [[2],[2,1],[1,2]]){

@@ -304,7 +304,7 @@ function restore(d){
   [{answer:d.answer,date:d.answered,at:null,hint:null}]:[]):d.attempts
  if(!Array.isArray(raw)||raw.length>100)throw Error()
  let prev=date, last=started
- const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint,noRecall})=>{
+ const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint,noRecall,usedNotes})=>{
   if(marks!==undefined&&(!Array.isArray(marks)||marks.length!==criteria.length||
      marks.some(m=>m!==null&&typeof m!=='boolean')))throw Error()
   if(openedAt!==undefined&&(!validInstant(openedAt)||!at||openedAt>at||(last&&openedAt<last)))throw Error()
@@ -320,6 +320,10 @@ function restore(d){
   }
   prev=date
   const entry={answer,date,at,hint}
+  if(usedNotes!==undefined){
+   if(usedNotes!==true||hint!==true||!openedAt)throw Error()
+   entry.usedNotes=true
+  }
   if(noRecall!==undefined){
    if(noRecall!==true||answer!==noRecallText||!openedAt||marks!==undefined)throw Error()
    entry.noRecall=true
@@ -362,11 +366,15 @@ function blind(fromPassage=false){
  add('small','First exercise on '+card.date+' · '+timing(new Date().toISOString()))
  add('p','Recall the claim, evidence and uncertainties from memory. Revealing the title or review question marks this attempt as assisted.')
  const answer=field('Your answer from memory','',5)
- let keep
+ let keep,notes
  if(!fromPassage){
-  keep=add('input','',add('label','Include my draft from before the first hint in the downloaded file'))
+  keep=add('input','',add('label','Include my draft from before the first on-screen hint in the downloaded file'))
   keep.type='checkbox'
   keep.checked=false
+  notes=add('input','',add('label','I reread the passage or checked notes for this attempt (counts as a hint)'))
+  notes.type='checkbox'
+  notes.id='usedNotes'
+  notes.checked=false
  }
  let hint=fromPassage, questionShown=false, titleShown=false, beforeHint
  function reveal(label,text){
@@ -386,6 +394,10 @@ function blind(fromPassage=false){
    error('Your device clock is earlier than the last entry. Check the date and time zone.');return
   }
   const entry={answer:noRecall?noRecallText:answer.value.trim(),date:opened,at,hint,openedAt,beforeHint}
+  if(notes?.checked){
+   entry.hint=true
+   entry.usedNotes=true
+  }
   if(noRecall)entry.noRecall=true
   card.attempts.push(entry)
   compare()
@@ -483,10 +495,10 @@ function compare(){
  const total=card.attempts.length,latest=card.attempts[total-1]
  screen(5,latest.date<card.date?'Review across time zones':
   latest.date===card.date?'Same-day comparison':'Later review')
- const label=a=>a.hint===null?'Hint use unknown':a.hint?'Hint used':'No hint'
+ const label=a=>a.usedNotes?'Reread passage or checked notes':a.hint===null?'Hint use unknown':a.hint?'Hint used':'No hint'
  if(card.title)quote('Review title',card.title)
  quote('Attempt '+total+' · '+label(latest),latest.answer)
- if(latest.beforeHint)quote('Before the first hint',latest.beforeHint)
+ if(latest.beforeHint)quote('Before the first on-screen hint',latest.beforeHint)
  add('small',latest.date+' · '+timing(latest.at))
  add('p',intervalLabel(latest,total>1?card.attempts[total-2].at:card.started))
  quote('Review question',card.question);quote('Original passage',card.source)
@@ -506,7 +518,7 @@ function compare(){
    add('h2','Attempt '+(i+1)+' · '+a.date+' · '+label(a),history)
    add('blockquote',a.answer,history)
    if(a.beforeHint){
-    add('h2','Before the first hint',history)
+    add('h2','Before the first on-screen hint',history)
     add('blockquote',a.beforeHint,history)
    }
    add('small',a.noRecall?'No recall recorded':marksLabel(a.marks),history)
