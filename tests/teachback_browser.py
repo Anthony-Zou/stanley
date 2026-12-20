@@ -70,12 +70,17 @@ def exercise(page, folder, url=URL):
     text.fill('I looked up the figures.')
     click('Submit and compare')
     expect(page.get_by_text('24-hour attempts without hints: 0')).to_be_visible()
+    follow = 'What could explain the June decline?'
+    page.get_by_label('Question for next time', exact=False).fill(follow)
     assisted = download('Download updated exercise')
+    assert json.loads(assisted.read_text())['question'] == 'What changed in June?'
     load([assisted], '2026-01-03T02:00:00Z')
     expect(notes).not_to_be_checked()
     expect(page.locator('body')).not_to_contain_text('I looked up the figures.')
+    expect(page.locator('body')).not_to_contain_text(follow)
     text.fill('Sales fell.')
     click('Submit and compare')
+    expect(page.get_by_text(follow, exact=True).first).to_be_visible()
     expect(page.get_by_text('24-hour attempts without hints: 1')).to_be_visible()
     expect(page.get_by_text('24-hour attempts with hints: 1', exact=False)).to_be_visible()
     page.get_by_text('Earlier attempts (1)').click()

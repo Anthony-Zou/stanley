@@ -311,7 +311,7 @@ function restore(d){
   [{answer:d.answer,date:d.answered,at:null,hint:null}]:[]):d.attempts
  if(!Array.isArray(raw)||raw.length>100)throw Error()
  let prev=date, last=started
- const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint,noRecall,usedNotes})=>{
+ const attempts=raw.map(({answer,date,at,hint,marks,openedAt,beforeHint,noRecall,usedNotes,nextQuestion})=>{
   if(marks!==undefined&&(!Array.isArray(marks)||marks.length!==criteria.length||
      marks.some(m=>m!==null&&typeof m!=='boolean')))throw Error()
   if(openedAt!==undefined&&(!validInstant(openedAt)||!at||openedAt>at||(last&&openedAt<last)))throw Error()
@@ -339,6 +339,10 @@ function restore(d){
    if(hint!==true||!validText(beforeHint))throw Error()
    entry.beforeHint=beforeHint
   }
+  if(nextQuestion!==undefined){
+   if(!openedAt||!validText(nextQuestion)||nextQuestion.length>500)throw Error()
+   entry.nextQuestion=nextQuestion
+  }
   if(marks!==undefined)entry.marks=marks
   if(openedAt!==undefined)entry.openedAt=openedAt
   return entry
@@ -361,6 +365,12 @@ function timing(at){
  const ms=Date.parse(at)-Date.parse(card.started)
  if(ms<0)return 'Check your device clock'
  return 'Since first exercise: '+Math.floor(ms/3600000)+' h '+Math.floor(ms/60000)%60+' min'
+}
+function reviewQuestion(count=card.attempts.length){
+ for(let i=count-1;i>=0;i--){
+  if(card.attempts[i].nextQuestion)return card.attempts[i].nextQuestion
+ }
+ return card.question
 }
 function blind(fromPassage=false){
  if(card.attempts.length>=100){compare();return}
@@ -412,7 +422,7 @@ function blind(fromPassage=false){
  button('Submit and compare',()=>{if(need(answer))submit(false)})
  button('Show review question',()=>{
   if(questionShown)return
-  questionShown=true;reveal('Hint used',card.question)
+  questionShown=true;reveal('Hint used',reviewQuestion())
  })
  if(card.title)button('Show title as hint',()=>{
   if(titleShown)return
@@ -508,7 +518,10 @@ function compare(){
  if(latest.beforeHint)quote('Before the first on-screen hint',latest.beforeHint)
  add('small',latest.date+' · '+timing(latest.at))
  add('p',intervalLabel(latest,total>1?card.attempts[total-2].at:card.started))
- quote('Review question',card.question);quote('Original passage',card.source)
+ const active=reviewQuestion(total-1)
+ quote('Review question',active)
+ if(active!==card.question)quote('Original review question',card.question)
+ quote('Original passage',card.source)
  quote('Your first explanation',card.first);quote('Revised explanation',card.revision)
  const figure=!latest.noRecall&&figureQuestion(latest.answer,card.source)
  const question=!latest.noRecall&&(figure||causalQuestion(latest.answer,card.source))
@@ -518,12 +531,26 @@ function compare(){
   add('small','This wording check can miss context. Compare with the original passage before rating yourself.')
  }
  assess(latest)
+ if(total<100){
+  const next=field('Question for next time (optional, up to 500 characters)','',2)
+  next.id='nextQuestion'
+  next.maxLength=500
+  next.oninput=()=>{
+   if(next.value.trim())latest.nextQuestion=next.value.trim()
+   else delete latest.nextQuestion
+  }
+  add('small','Leave blank to keep the current question. Download the updated exercise to save your changes.')
+ }
  if(total>1){
   const history=add('details','')
   add('summary','Earlier attempts ('+(total-1)+')',history)
   card.attempts.slice(0,-1).forEach((a,i)=>{
    add('h2','Attempt '+(i+1)+' · '+a.date+' · '+label(a),history)
    add('blockquote',a.answer,history)
+   if(a.nextQuestion){
+    add('h2','Question for the next review',history)
+    add('blockquote',a.nextQuestion,history)
+   }
    if(a.beforeHint){
     add('h2','Before the first on-screen hint',history)
     add('blockquote',a.beforeHint,history)

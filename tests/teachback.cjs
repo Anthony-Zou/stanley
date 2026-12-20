@@ -332,10 +332,31 @@ async function main(){
   click(0)
   assert.deepEqual(JSON.parse(await blob.text()).attempts[0],entry)
  }
+ // A new question belongs to the attempt, never to the original exercise.
+ ctx.start();await load(raw);enter('The comparison period is unclear.');click(0)
+ const follow=all().find(e=>e.id==='nextQuestion')
+ assert(follow)
+ const next='Which period was the baseline?'
+ follow.value=next;follow.oninput();click(0)
+ const revised=JSON.parse(await blob.text())
+ assert.equal(revised.question,d.question)
+ assert.equal(revised.attempts[0].nextQuestion,next)
+ for(const bad of [' ',true,'x'.repeat(501)]){
+  assert.throws(()=>ctx.restore({...revised,attempts:[{...revised.attempts[0],nextQuestion:bad}]}))
+ }
+ ctx.start();await load(JSON.stringify(revised))
+ assert(!contents().includes(next))
+ click(1);assert(contents().includes(next)&&!contents().includes(d.question))
+ enter('June against May');click(0);click(0)
+ const carried=JSON.parse(await blob.text())
+ assert.equal(carried.attempts[1].hint,true)
+ assert.deepEqual(carried.attempts[0],revised.attempts[0])
+ ctx.start();await load(JSON.stringify(carried));click(1)
+ assert(contents().includes(next))
  // Escaped control characters can expand sixfold when serialized.
  const longText='\u0001'.repeat(4000)
  const full={...d,attempts:Array.from({length:100},()=>({
-  answer:longText,beforeHint:longText,date:d.date,at:d.started,hint:true,openedAt:d.started
+  answer:longText,beforeHint:longText,nextQuestion:longText.slice(0,500),date:d.date,at:d.started,hint:true,openedAt:d.started
  }))}
  const expanded=JSON.stringify(full)
  assert(expanded.length>4000000&&expanded.length<6000000)
