@@ -9,6 +9,8 @@ from pathlib import Path
 VAULT = Path(sys.argv[1])
 OUT = Path(sys.argv[2]); OUT.mkdir(exist_ok=True)
 IMG = Path(sys.argv[3]).resolve().as_uri()  # folder with the app screenshots
+REPORT = "Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks"
+PRACTICE = "2026-12-14 0836 Boss · " + REPORT[:60]
 
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500&display=block');
@@ -183,7 +185,7 @@ page("tour-4-practice", left("04 · PRACTICE",
     "Pitch it before<br>the <b>meeting</b>.",
     "Present what you read to a simulated <strong>boss, client, interviewer or investor</strong>. Get your timing, your pace and one thing to change next time.",
     ["⏱ Pitch <strong>timing &amp; pace</strong>", "💬 Real <strong>follow-up questions</strong>", "📝 Feedback <strong>saved as a note</strong>"])
-    + f'<div class="right">{obsidian("Pitch/2026-12-14 0836 Boss · Agentic Payments in SEA.md", ["Pitch", "Reading"])}</div>')
+    + f'<div class="right">{obsidian("Pitch/" + PRACTICE + ".md", ["Pitch", "Reading"])}</div>')
 
 page("tour-5-yours", left("05 · MAKE IT YOURS",
     "Your character,<br>voice and <b>AI</b>.",
@@ -214,13 +216,13 @@ page("vault-1-reading", left("YOUR VAULT · READING",
     "Every read becomes<br><b>linked notes</b>.",
     "The report, your spoken notes, your takes and the panel's views, the one-pager and your practice: <strong>plain markdown</strong> in your own Obsidian vault.",
     ["📂 <strong>Reading/</strong> one folder per habit", "🔗 Everything <strong>[[linked]]</strong>", "🔍 Searched <strong>locally</strong> with qmd"])
-    + f'<div class="right">{obsidian("Reading/Agentic Payments in SEA.md", ["Reading"], "Agentic Payments in SEA · One-pager", "font-size:14.5px")}</div>')
+    + f'<div class="right">{obsidian("Reading/" + REPORT + ".md", ["Reading"], REPORT + " · One-pager", "font-size:14.5px")}</div>')
 
 page("vault-2-spoken", left("YOUR VAULT · SPOKEN NOTES",
     "What you said,<br><b>organized</b>.",
     "Stanley sorts what you read aloud by the report's own sections and pulls <strong>your takes</strong> out on their own, with the time you said them.",
     ["🗂 By <strong>report section</strong>", "💡 <strong>My takes</strong> kept apart", "❓ Open <strong>questions to verify</strong>"])
-    + f'<div class="right">{obsidian("Reading/Agentic Payments in SEA · Spoken notes.md", ["Reading"], None, "font-size:14.5px")}</div>')
+    + f'<div class="right">{obsidian("Reading/" + REPORT + " · Spoken notes.md", ["Reading"], None, "font-size:14.5px")}</div>')
 
 page("vault-3-daily", left("YOUR VAULT · DAILY LOG",
     "One log a day.<br><b>Every word</b> kept.",
@@ -238,9 +240,9 @@ edges = set()
 for k, (folder, txt) in notes.items():
     for m in re.findall(r"\[\[([^\]|]+)", txt):
         if m in nodes and m != k: edges.add(tuple(sorted((k, m))))
-SHORT = {"Agentic Payments in SEA · One-pager": "One-pager", "Agentic Payments in SEA · Spoken notes": "Spoken notes",
-         "2026-12-14 Day summary": "Day summary", "2026-12-14 0836 Boss · Agentic Payments in SEA": "Practice · Boss",
-         "Agentic Payments in SEA": "Agentic Payments in SEA"}
+SHORT = {REPORT + " · One-pager": "One-pager", REPORT + " · Spoken notes": "Spoken notes",
+         "2026-12-14 Day summary": "Day summary", PRACTICE: "Practice · Boss",
+         REPORT: "Agentic Payments in SEA"}
 nodes = {k: (v[0], SHORT.get(k, k)) for k, v in nodes.items()}
 names = list(nodes)
 def layout(seed):
@@ -273,8 +275,8 @@ for sd in range(40):
     md = min(math.hypot((P[a][0]-P[b][0])/sx*1.4, (P[a][1]-P[b][1])/sy*1.7) for i,a in enumerate(names) for b in names[i+1:])
     if best is None or md > best[0]: best = (md, sd)
 pos = layout(best[1])
-MANUAL = {"Agentic Payments in SEA": (0.0, 0.0), "Agentic Payments in SEA · One-pager": (0.75, -0.55),
-  "Agentic Payments in SEA · Spoken notes": (-0.8, -0.5), "2026-12-14 0836 Boss · Agentic Payments in SEA": (0.8, 0.35),
+MANUAL = {REPORT: (0.0, 0.0), REPORT + " · One-pager": (0.75, -0.55),
+  REPORT + " · Spoken notes": (-0.8, -0.5), PRACTICE: (0.8, 0.35),
   "2026-12-14": (0.0, 0.9), "2026-12-14 Day summary": (-0.75, 0.55), "2026-12-13": (-0.2, 1.75),
   "Me": (0.55, 1.45), "Stanley": (0.6, 2.25), "Stanley Index": (-0.15, 2.75), "Welcome to Stanley": (-0.95, 2.95)}
 if set(MANUAL) == set(pos): pos = {k: list(MANUAL[k]) for k in pos}

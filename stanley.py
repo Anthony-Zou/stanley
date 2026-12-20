@@ -258,6 +258,7 @@ def whisper_prompt() -> str:
 
 # --------------------------------------------------------------- reading ----
 READING = VAULT / "Reading"
+READING_TITLE_CHARS = 120
 
 
 def reading() -> dict:
@@ -269,7 +270,7 @@ def reading() -> dict:
 
 
 def safe_name(title: str) -> str:
-    return re.sub(r'[\\/:*?"<>|#^\[\]]', " ", title).strip()[:120] or "Untitled"
+    return re.sub(r'[\\/:*?"<>|#^\[\]]', " ", title).strip()[:READING_TITLE_CHARS] or "Untitled"
 
 
 def set_reading(title: str, source: str = "", keywords: str = "") -> Path | None:

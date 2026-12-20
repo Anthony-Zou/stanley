@@ -10,4 +10,4 @@ tags: [stanley, daily]
 
 ## Read today
 
-- **08:21–08:23** [[Agentic Payments in SEA]] · [[Agentic Payments in SEA · Spoken notes|Spoken notes]] — Read the report on AI agents paying for things.
+- **08:21–08:23** [[Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks]] · [[Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks · Spoken notes|Spoken notes]] — Read the report on AI agents paying for things.

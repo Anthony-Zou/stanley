@@ -70,6 +70,13 @@ def _json(raw: str):
     return json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
 
 
+def _topic_title(topic: dict) -> str:
+    # Keep the display title until safe_name makes the stem. Trimming a clipped
+    # title again during apply can lose a space at the filename limit.
+    title = re.sub(r"[\[\]|#^]", " ", str(topic.get("title", ""))).strip()
+    return title[:S.READING_TITLE_CHARS] if topic.get("kind") == "activity" else title
+
+
 # ------------------------------------------------------------------ 1. propose ----
 PROPOSE = """Below is what {user} said to Stanley today (numbered, in time order). {user} reads reports and articles
 out loud, says what they think, and also talks about what they did today.
@@ -85,9 +92,8 @@ Output JSON only:
 {{"topics": [{{"title": "short title", "kind": "reading|activity|idea", "items": [numbers...], "summary": "one sentence on what this group is"}}], "skip": [numbers...]}}
 
 Rules:
-- reading: one report or article that was read (the text read aloud + the takes on it together). Title = the
-  report's name, or the existing title if there is one; if the name is long, use the main title only, at
-  most 50 characters, no subtitle.
+- reading: one report or article that was read (the text read aloud + the takes on it together).
+  Use the existing title exactly if there is one. Otherwise use the report's name, up to {title_chars} characters.
 - activity: things done today, people met, meetings.
 - idea: a stand-alone idea unrelated to what was read.
 - Each number goes in exactly one group; mic tests, greetings and meaningless fragments go in skip.
@@ -110,8 +116,9 @@ def propose(day: dt.date | None = None) -> dict:
             break
         lines.append(l)
     known = known_readings()
+    current = S.reading().get("title")
     out = _json(S.llm(PROPOSE.format(user=S.CFG["user"], known="\n".join(f"- {k}" for k in known) or "(none)",
-                                     lines="\n".join(lines), lang=S.out_lang()),
+                                     lines="\n".join(lines), lang=S.out_lang(), title_chars=S.READING_TITLE_CHARS),
                       "Output only valid JSON, nothing else.", kind="topics"))
     valid = {e["n"] for e in es}
     seen: set[int] = set()
@@ -119,12 +126,16 @@ def propose(day: dt.date | None = None) -> dict:
     for t in out.get("topics", []):
         items = [int(i) for i in t.get("items", []) if str(i).isdigit() and int(i) in valid and int(i) not in seen]
         seen.update(items)
-        title = re.sub(r"[\[\]|#^]", "", str(t.get("title", ""))).strip()[:60]
+        title = _topic_title(t)
         if not items or not title:
             continue
         kind = t.get("kind") if t.get("kind") in KINDS else "idea"
+        # An existing filename can end in a space where safe_name clipped the title.
+        # Restore the full active title before the UI trims the suggestion again.
+        if kind == "reading" and current and title not in known and title == S.safe_name(current).rstrip():
+            title = current
         topics.append({"title": title, "kind": kind, "items": items, "summary": str(t.get("summary", "")).strip(),
-                       "existing": title in known})
+                       "existing": S.safe_name(title) in known})
     prop = {"date": day.isoformat(), "entries": es, "topics": topics,
             "skip": sorted(valid - seen), "applied": None}
     state_file(day).parent.mkdir(parents=True, exist_ok=True)
@@ -216,14 +227,15 @@ def apply(day: dt.date | None, topics: list[dict]) -> dict:
     day = day or dt.date.today()
     prop = load(day)
     by_n = {e["n"]: e for e in prop.get("entries") or entries(day)}
-    merged: dict[str, dict] = {}  # two rows with the same title are one topic
+    merged: dict[tuple[str, str], dict] = {}  # activities don't write reading notes
     for t in topics:
-        title = re.sub(r"[\[\]|#^]", "", str(t.get("title", ""))).strip()[:60]
+        title = _topic_title(t)
         kind = t.get("kind")
         items = [int(i) for i in t.get("items", []) if int(i) in by_n]
         if not title or kind not in KINDS or not items:
             continue
-        m = merged.setdefault(title, {"title": title, "kind": kind, "items": [], "summary": t.get("summary", "")})
+        key = ("activity", title) if kind == "activity" else ("note", S.safe_name(title))
+        m = merged.setdefault(key, {"title": title, "kind": kind, "items": [], "summary": t.get("summary", "")})
         m["items"] = sorted(set(m["items"] + items))
     todo = [t for t in merged.values() if t["kind"] in ("reading", "idea")]
     with ThreadPoolExecutor(4) as ex:
