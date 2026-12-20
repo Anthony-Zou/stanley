@@ -152,7 +152,7 @@ function showQueue(){
   add('small','Check your downloads before leaving or refreshing. This tab keeps the latest copy of each reviewed exercise in order of first completion.',copies)
   let number=0
   for(const item of reviewed){
-   const retry=add('button','Download again · Exercise '+(++number),copies)
+   const retry=add('button','Download again · Exercise '+(++number)+' · '+revisionCue(item),copies)
    retry.onclick=()=>downloadExercise(item)
   }
  }
@@ -271,6 +271,12 @@ function challenge(){
 function reviewDue(previous){
  return previous ? Date.parse(previous)+86400000 : null
 }
+function revisionCue(item){
+ if(!item.started)return 'First exercise on '+item.date
+ return 'Revised: '+new Date(item.started).toLocaleString('en-US',{
+  month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',
+  hourCycle:'h23',timeZoneName:'short'})
+}
 function formatDue(due){
  // Round the suggested time up so following it never starts a review early.
  const suggested=new Date(Math.ceil(due/60000)*60000)
@@ -292,6 +298,7 @@ function showReviewTime(openedAt){
 }
 function review(){
  screen(4,'Save your exercise for review')
+ add('small',revisionCue(card))
  quote('Original passage',card.source);quote('Your first explanation',card.first);quote('Revised explanation',card.revision);quote('Review question',card.question)
  showReviewTime()
  add('p','Download the file. At review time, open this page and load the latest copy. Your earlier answers stay hidden until you submit. You can reveal the title or question as a hint.')
@@ -398,7 +405,7 @@ function blind(fromPassage=false){
  if(fromPassage){
   add('p','Assisted practice. The passage was just visible, so this counts as a hint. Submitting restarts the 24-hour interval.')
  }else showReviewTime(openedAt)
- add('small','First exercise on '+card.date+' · '+timing(new Date().toISOString()))
+ add('small',revisionCue(card)+' · '+timing(new Date().toISOString()))
  add('p','Recall the claim, evidence and uncertainties from memory. Revealing the title or review question marks this attempt as assisted.')
  const answer=field('Your answer from memory','',5)
  let keep,notes

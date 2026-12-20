@@ -150,6 +150,10 @@ async function main(){
  enter('The advertising campaign may have contributed.','What else might explain the increase?');click(0);click(0)
  const raw=await blob.text(),d=JSON.parse(raw)
  assert.equal(d.format,'stanley-l01-v3')
+ const cueFor=item=>'Revised: '+new Date(item.started).toLocaleString('en-US',{
+  month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',
+  hourCycle:'h23',timeZoneName:'short'})
+ assert(contents().includes(cueFor(d)))
  const nextReview=()=>contents().split('Next review: ')[1]?.split('\n')[0]
  const formatted=date=>date.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',
   hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'})
@@ -416,6 +420,7 @@ async function main(){
  }
  const old={format:'stanley-l01-v1',date:d.date,first:d.first,question:d.question,revision:d.revision,source:d.source,answered:d.date,answer:'Earlier entry'}
  ctx.start();await load(JSON.stringify(old));assert(contents().includes('Time unknown'))
+ assert(!contents().includes('Revised:'))
  assert(contents().includes('Review time unknown'))
  assert(!contents().includes(old.answer));enter('What I recall today');click(0);click(0)
  assert(contents().includes('24-hour attempts without hints: 0'))
@@ -515,6 +520,7 @@ async function main(){
  assert(!contents().includes(d.title)&&!contents().includes(d.source))
  click(0)
  assert(!contents().includes(earlier.title)&&!contents().includes(d.source))
+ assert(contents().includes(cueFor(earlier))&&!contents().includes(cueFor(d)))
  enter('First memory');click(0);click(0)
  assert.equal(JSON.parse(await blob.text()).attempts.length,1)
  backToQueue()
@@ -523,6 +529,7 @@ async function main(){
  click(0)
  assert(!contents().includes(d.title)&&!contents().includes('First memory'))
  assert(!contents().includes('Queue recap'))
+ assert(contents().includes(cueFor(d))&&!contents().includes(cueFor(earlier)))
  enter('Second memory');click(0);mark('Specific evidence No');backToQueue()
  assert(contents().includes('Queue recap'))
  assert(contents().includes('Specific evidence: 0 yes, 1 no, 1 unrated'))
@@ -548,6 +555,7 @@ async function main(){
  ctx.confirm=()=>true
  for(const [i,expected] of [firstFile,secondFile].entries()){
   blob=null
+  assert(retryButtons()[i].textContent.includes(cueFor(expected)))
   retryButtons()[i].click()
   assert.deepEqual(JSON.parse(await blob.text()),expected)
   assert(contents().includes('Ready: 0'))
