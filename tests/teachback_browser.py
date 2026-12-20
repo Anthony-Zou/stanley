@@ -3,6 +3,8 @@ and Chromium installed. Set STANLEY_TEST_CHROMIUM to use a local executable.
 """
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -13,7 +15,7 @@ PAGE = Path(__file__).resolve().parents[1] / 'avatar' / 'teachback.html'
 URL = 'http://localhost:7788/teachback.html'
 
 
-def exercise(page, folder):
+def exercise(page, folder, url=URL):
     def click(name):
         page.get_by_role('button', name=name, exact=True).click()
 
@@ -33,7 +35,7 @@ def exercise(page, folder):
         page.get_by_label('Load exercise file').set_input_files(paths)
 
     page.clock.set_fixed_time('2026-01-01T02:00:00Z')
-    page.goto(URL)
+    page.goto(url)
     text = page.locator('textarea')
     source = 'Revenue fell 12% in June. The cause is unknown.'
     text.first.fill(source)
@@ -168,4 +170,23 @@ if __name__ == '__main__':
                    if r.request.url == URL else r.abort())
         exercise(page, Path(tmp))
         print('PASS: offline Chromium', browser.version, 'recall and download round trip')
+        trial = Path(tmp) / 'offline trial.html'
+        subprocess.run([sys.executable, str(PAGE.parents[1] / 'scripts/export_teachback.py'),
+                        str(trial)], check=True)
+        page = browser.new_page(offline=True, accept_downloads=True, service_workers='block',
+                                timezone_id=os.getenv('TZ', 'Asia/Singapore'))
+        page.set_default_timeout(5000)
+        page.route('http://**/*', lambda r: r.fulfill(path=trial, content_type='text/html'))
+        for port in (7788, 7789):
+            page.goto(f'http://localhost:{port}/teachback.html')
+            expect(page.locator('body')).to_contain_text('Download this file')
+            expect(page.locator('textarea')).to_have_count(0)
+        page.unroute_all()
+        requests = []
+        page.on('request', lambda request: requests.append(request.url))
+        folder = Path(tmp) / 'standalone'
+        folder.mkdir()
+        exercise(page, folder, trial.as_uri())
+        assert all(url.startswith(('file:', 'blob:')) for url in requests)
+        print('PASS: file-only trial, HTTP rejection and offline review')
         browser.close()
