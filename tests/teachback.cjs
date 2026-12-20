@@ -137,6 +137,15 @@ async function main(){
  click(1);click(0);assert(!contents().includes('advertising'))
  enter('The price cut caused sales to rise by 20%.');click(0)
  assert(contents().includes('possible explanations'));assert.equal(all().filter(e=>e.tag==='blockquote')[1].textContent,run('sample'))
+ assert(ctx.probe('Sales reached 3 billion','Sales reached 3 million').includes('"3 billion"'))
+ for(const [claim,source] of [
+  ['3 million','3,000,000'],['0.003 BILLION','3 million'],['.5 trillion','500 billion'],
+  ['-2.45 thousand','-2450'],['0 million','0'],['0.0000001 million','0.1'],
+  ['9007199254740993 million','9,007,199,254,740,993,000,000']
+ ])assert.equal(ctx.figureQuestion(claim,source),undefined)
+ assert(ctx.figureQuestion('3 million','3%'))
+ assert(ctx.figureQuestion('3 million','3 millionths'))
+ assert(ctx.figureQuestion('9007199254740993 million','9007199254740992 million'))
  for(const [a,s,key] of [['Sales rose 18%','20%','baseline'],['Sales always rise','rise','broad claim'],['rise','20%','figure'],['rise','rise','beyond']])assert(ctx.probe(a,s).includes(key))
  enter('The advertising campaign may have contributed.','What else might explain the increase?');click(0);click(0)
  const raw=await blob.text(),d=JSON.parse(raw)

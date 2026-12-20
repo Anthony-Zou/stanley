@@ -173,15 +173,19 @@ function comparableText(text){
 }
 function reportFigures(text){
  // Compare English report figures as strings to preserve large integers.
- const pattern=/[+−-]?(?:(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)(?:[ \t]*(%|percentage points?\b|percent\b))?/gi
+ const pattern=/[+−-]?(?:(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|\.\d+)(?:[ \t]*(%|percentage points?\b|percent\b|thousand\b|million\b|billion\b|trillion\b))?/gi
  return Array.from(text.normalize('NFKC').matchAll(pattern),match=>{
   let raw=match[0]
   // In compact ranges such as 2024-2025 the hyphen separates endpoints.
   if(raw.startsWith('-') && /[\d%]/.test(match.input[match.index-1]||''))raw=raw.slice(1)
-  const unit=match[1] ? (/^percentage/i.test(match[1])?'pp':'%') : ''
+  const suffix=(match[1]||'').toLowerCase()
+  const shift={thousand:3,million:6,billion:9,trillion:12}[suffix]||0
+  const unit=shift||!suffix?'':suffix.startsWith('percentage')?'pp':'%'
   const [whole,fraction='']=raw.replace(/[^\d.]/g,'').split('.')
-  const digits=(whole||'0').replace(/^0+(?=\d)/,'')
-  const decimals=fraction.replace(/0+$/,'')
+  // Move the decimal point without rounding large or fractional amounts.
+  const expanded=(whole||'0')+fraction.slice(0,shift).padEnd(shift,'0')
+  const digits=expanded.replace(/^0+(?=\d)/,'')
+  const decimals=fraction.slice(shift).replace(/0+$/,'')
   const sign=/^[-−]/.test(raw)&&(digits!=='0'||decimals)?'-':''
   return {raw,key:sign+digits+(decimals?'.'+decimals:'')+unit}
  })
