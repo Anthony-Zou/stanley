@@ -273,7 +273,7 @@ function review(){
  quote('Original passage',card.source);quote('Your first explanation',card.first);quote('Revised explanation',card.revision);quote('Review question',card.question)
  showReviewTime()
  add('p','Download the file. At review time, open this page and load the latest copy. Your earlier answers stay hidden until you submit. You can reveal the title or question as a hint.')
- button('Download exercise',save);button('Try recall now',blind)
+ button('Download exercise',save);button('Practice after reading',()=>blind(true))
 }
 function validText(t){
  return typeof t==='string' && t.trim().length>0 && t.length<=4000
@@ -351,19 +351,24 @@ function timing(at){
  if(ms<0)return 'Check your device clock'
  return 'Since first exercise: '+Math.floor(ms/3600000)+' h '+Math.floor(ms/60000)%60+' min'
 }
-function blind(){
+function blind(fromPassage=false){
  if(card.attempts.length>=100){compare();return}
  const now=new Date(), openedAt=now.toISOString(), opened=day(now)
  screen(5,opened<card.date?'Recall across time zones':
   card.date===opened?'Same-day practice':'Recall on a later day')
- showReviewTime(openedAt)
+ if(fromPassage){
+  add('p','Assisted practice. The passage was just visible, so this counts as a hint. Submitting restarts the 24-hour interval.')
+ }else showReviewTime(openedAt)
  add('small','First exercise on '+card.date+' · '+timing(new Date().toISOString()))
  add('p','Recall the claim, evidence and uncertainties from memory. Revealing the title or review question marks this attempt as assisted.')
  const answer=field('Your answer from memory','',5)
- const keep=add('input','',add('label','Include my draft from before the first hint in the downloaded file'))
- keep.type='checkbox'
- keep.checked=false
- let hint=false, questionShown=false, titleShown=false, beforeHint
+ let keep
+ if(!fromPassage){
+  keep=add('input','',add('label','Include my draft from before the first hint in the downloaded file'))
+  keep.type='checkbox'
+  keep.checked=false
+ }
+ let hint=fromPassage, questionShown=false, titleShown=false, beforeHint
  function reveal(label,text){
   if(!hint){
    if(keep.checked&&answer.value.trim())beforeHint=answer.value.trim()

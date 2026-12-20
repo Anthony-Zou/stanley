@@ -51,6 +51,18 @@ def exercise(page, folder, url=URL):
     click('Compare explanations')
     first = download('Download exercise')
 
+    # Leaving the answer visible overnight cannot earn an unassisted attempt.
+    page.clock.set_fixed_time('2026-01-02T02:00:00Z')
+    expect(page.get_by_text(source, exact=True)).to_be_visible()
+    click('Practice after reading')
+    expect(page.get_by_text('Assisted practice.', exact=False)).to_be_visible()
+    expect(page.locator('body')).not_to_contain_text('Ready for a 24-hour review')
+    expect(page.get_by_role('checkbox')).to_have_count(0)
+    text.fill('Revenue declined.')
+    click('Submit and compare')
+    expect(page.get_by_text('24-hour attempts without hints: 0')).to_be_visible()
+    expect(page.get_by_text('24-hour attempts with hints: 1', exact=False)).to_be_visible()
+
     # Make a second, untitled card due one second later.
     other = json.loads(first.read_text())
     other.update(title='', started='2026-01-01T02:00:01.000Z', source='Orders rose 8%.',

@@ -148,6 +148,15 @@ async function main(){
  assert.equal(ctx.reviewDue(null),null)
  assert.equal(d.date,'2026-12-31');assert.equal(d.revision,'The advertising campaign may have contributed.')
  click(1);assert.equal(roots.h1.textContent,'Same-day practice')
+ // A tab left on the revision screen still displays the answer a day later.
+ time=new Date(2027,0,1,23,58)
+ ctx.review();click(1)
+ enter('I just read the passage.');click(0)
+ assert(contents().includes('24-hour attempts without hints: 0'))
+ assert(contents().includes('24-hour attempts with hints: 1'))
+ click(0)
+ const visible=ctx.restore(JSON.parse(await blob.text()))
+ assert.equal(visible.attempts[0].hint,true)
  time=new Date(2027,0,1,0,3);run('start()')
  for(const bad of ['{','{}',JSON.stringify({...d,date:'2026-02-30'}),JSON.stringify({...d,date:'2028-01-01'}),JSON.stringify({...d,question:[]})]){
   await load(bad);assert(roots['#err'].textContent.includes('Could not read'))
