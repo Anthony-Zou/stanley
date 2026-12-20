@@ -240,10 +240,14 @@ function causalQuestion(first,source){
  if(quote)return 'The passage says "'+quote+'". What evidence would you need to distinguish your proposed cause from other possible explanations?'
  return 'What evidence would distinguish this cause from other possible explanations?'
 }
-function probe(first,source){
+function wordingQuestion(first,source){
  const original=comparableText(source)
  if(original.length>=24 && comparableText(first)===original)
   return 'Your wording matches the passage. How would you explain the main point and its evidence in your own words to someone who has never read it?'
+}
+function probe(first,source){
+ const wording=wordingQuestion(first,source)
+ if(wording)return wording
  const absolute=/\b(always|never|everyone|all|certainly|guarantee[sd]?|must|definitely)\b/i
  const question=figureQuestion(first,source)
  if(question)return question
@@ -537,10 +541,11 @@ function compare(){
  if(active!==card.question)quote('Original review question',card.question)
  quote('Original passage',card.source)
  quote('Your first explanation',card.first);quote('Revised explanation',card.revision)
- const figure=!latest.noRecall&&figureQuestion(latest.answer,card.source)
- const question=!latest.noRecall&&(figure||causalQuestion(latest.answer,card.source))
+ const wording=!latest.noRecall&&wordingQuestion(latest.answer,card.source)
+ const figure=!latest.noRecall&&!wording&&figureQuestion(latest.answer,card.source)
+ const question=!latest.noRecall&&(wording||figure||causalQuestion(latest.answer,card.source))
  if(question){
-  add('h2',figure?'Check your figures':'Check the causal claim')
+  add('h2',wording?'Explain it another way':figure?'Check your figures':'Check the causal claim')
   add('p',question)
   add('small','This wording check can miss context. Compare with the original passage before rating yourself.')
  }

@@ -388,18 +388,23 @@ async function main(){
  assert(!contents().includes('Check your figures'))
  // A saved title can give away the answer. Only compare after submission.
  const clue={...d,title:'Revenue fell 12%',source:trend}
- for(const [answer,expected] of [
+ for(const [answer,expected,sameWording=false] of [
+  [trend,null,true],
+  ['“REVENUE fell by 12.0%   while costs rose 5%.”',null,true],
   ['Revenue grew 12%.','Which direction'],
   ['Costs grew 12%.','Which metric'],
   ['Revenue fell 18%.','could not match "18%"'],
   ['Revenue fell 12%.',null]
  ]){
   ctx.start();await load(JSON.stringify(clue))
+  assert(!contents().includes('Your wording matches the passage'))
   assert(!contents().includes('12%')&&!contents().includes('Check your figures'))
   enter(answer);click(0)
   assert(contents().includes(trend))
   assert(contents().includes(clue.title))
   assert(contents().includes('24-hour attempts without hints: 1'))
+  assert.equal(contents().includes('Your wording matches the passage'),sameWording)
+  if(sameWording)assert(contents().includes('in your own words'))
   assert.equal(contents().includes('Check your figures'),!!expected)
   if(expected)assert(contents().includes(expected))
   click(0)
