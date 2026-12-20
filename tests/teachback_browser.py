@@ -68,14 +68,16 @@ def exercise(page, folder):
     click('Show title as hint')
     text.fill('Sales fell in June.')
     click('Show review question')
-    text.fill('Revenue fell in June.')
+    text.fill('The campaign caused revenue to fall in June.')
     click('Submit and compare')
     expect(page.get_by_text('24-hour attempts without hints: 0')).to_be_visible()
+    expect(page.get_by_text('Check the causal claim')).to_be_visible()
+    expect(page.get_by_text('The passage says "The cause is unknown".', exact=False)).to_be_visible()
     page.clock.set_fixed_time('2026-01-02T02:00:01Z')
     one = download('Download and return to queue')
     attempt = json.loads(one.read_text())['attempts'][0]
     assert attempt['beforeHint'] == 'Sales fell.' and attempt['hint'] is True
-    assert attempt['answer'] == 'Revenue fell in June.'
+    assert attempt['answer'] == 'The campaign caused revenue to fall in June.'
     click('Review next')
     expect(page.get_by_role('checkbox')).not_to_be_checked()
     expect(page.locator('body')).not_to_contain_text('Orders')

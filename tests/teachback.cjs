@@ -32,6 +32,19 @@ async function load(data){
  input.files=[{size:data.length,text:async()=>data}];await input.onchange()
 }
 async function main(){
+ const caution='The study did not establish causation'
+ const observed='Sales rose 12% after the campaign. '+caution+'.'
+ const causalClaim='The campaign caused sales to rise 12%.'
+ assert(!ctx.probe('Ads caused sales to rise.','The cause is unknown?').includes('The passage says'))
+ assert(ctx.probe('Ads caused sales to rise.','Correlation does not imply causation.').includes('"Correlation does not imply causation"'))
+ const causalPrompt=ctx.probe(causalClaim,observed)
+ assert(causalPrompt.includes('"'+caution+'"'),causalPrompt)
+ assert.equal(causalPrompt.split('?').length,2)
+ for(const careful of ['Ads may have caused sales to rise.', 'The campaign did not cause the increase.',
+  'The cause is unknown.', 'We cannot say the campaign caused this.', 'Sales rose after the campaign.']){
+  assert(!ctx.probe(careful,observed).includes(caution),careful)
+ }
+ assert(ctx.probe('The campaign caused an 18% rise.',observed).includes('baseline'))
  const trend='Revenue fell by 12.0% while costs rose 5%.'
  const reversed='Revenue grew 12 percent and costs dropped 5%.'
  const prompt=ctx.probe(reversed,trend)
@@ -305,6 +318,12 @@ async function main(){
  assert(contents().includes('Attempt 100'))
  click(0)
  assert.equal(JSON.parse(await blob.text()).attempts[99].beforeHint,longText)
+ ctx.start();await load(JSON.stringify({...d,source:observed}))
+ assert(!contents().includes(caution))
+ enter(causalClaim);click(0)
+ assert(contents().includes('Check the causal claim'))
+ assert(contents().includes(causalPrompt))
+ assert(!contents().includes('Check your figures'))
  // A saved title can give away the answer. Only compare after submission.
  const clue={...d,title:'Revenue fell 12%',source:trend}
  for(const [answer,expected] of [

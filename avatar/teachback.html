@@ -209,15 +209,28 @@ function figureQuestion(first,source){
  if(number)return 'I could not match "'+number.raw.slice(0,32)+'" to a figure in the passage. What units, baseline or calculation did you use?'
  return metricQuestion(first,source)
 }
+function causalQuestion(first,source){
+ const cause=/\b(causes?|caused|causing|because|led to|leads? to|resulted in|results? in|due to|drove|drives?|triggered|thanks to)\b/i
+ const qualified=/\b(?:may|might|could|possibly|perhaps|likely|unclear|unknown|uncertain|cannot|not|never|no|whether|insufficient)\b|n['’]t\b/i
+ const asserted=first.split(/[;!\n]|[.](?!\d)/).some(part=>
+  cause.test(part)&&!qualified.test(part)&&!part.includes('?'))
+ if(!asserted)return null
+ // Quote a short, explicit limitation only. Its relevance is for the reader to judge.
+ const limit=/\b(?:(?:cannot|can['’]t|(?:did|does|do|could|can) not)\s+(?:establish|prove|infer|demonstrate)\s+(?:causation|a causal (?:link|relationship))|correlation does not imply causation|(?:the )?cause (?:is|was|remains) (?:unknown|unclear)|causation (?:was|is) not established)\b/i
+ const quote=source.split(/[;!\n]|[.](?!\d)/).map(s=>s.trim())
+  .find(s=>s.length<=200&&!s.includes('?')&&limit.test(s))
+ if(quote)return 'The passage says "'+quote+'". What evidence would you need to distinguish your proposed cause from other possible explanations?'
+ return 'What evidence would distinguish this cause from other possible explanations?'
+}
 function probe(first,source){
  const original=comparableText(source)
  if(original.length>=24 && comparableText(first)===original)
   return 'Your wording matches the passage. How would you explain the main point and its evidence in your own words to someone who has never read it?'
- const cause=/\b(causes?|caused|causing|because|led to|leads? to|resulted in|results? in|due to|drove|drives?|triggered|thanks to)\b/i
  const absolute=/\b(always|never|everyone|all|certainly|guarantee[sd]?|must|definitely)\b/i
  const question=figureQuestion(first,source)
  if(question)return question
- if(cause.test(first))return 'What evidence would distinguish this cause from other possible explanations?'
+ const causal=causalQuestion(first,source)
+ if(causal)return causal
  if(absolute.test(first))return 'Does the passage support such a broad claim?'
  if(reportFigures(source).length&&!reportFigures(first).length)return 'Which figure best supports your explanation, and what is the baseline?'
  return 'Which part of your explanation needs evidence beyond the passage?'
@@ -473,9 +486,10 @@ function compare(){
  add('p',intervalLabel(latest,total>1?card.attempts[total-2].at:card.started))
  quote('Review question',card.question);quote('Original passage',card.source)
  quote('Your first explanation',card.first);quote('Revised explanation',card.revision)
- const question=!latest.noRecall&&figureQuestion(latest.answer,card.source)
+ const figure=!latest.noRecall&&figureQuestion(latest.answer,card.source)
+ const question=!latest.noRecall&&(figure||causalQuestion(latest.answer,card.source))
  if(question){
-  add('h2','Check your figures')
+  add('h2',figure?'Check your figures':'Check the causal claim')
   add('p',question)
   add('small','This wording check can miss context. Compare with the original passage before rating yourself.')
  }
