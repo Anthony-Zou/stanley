@@ -107,6 +107,7 @@ def exercise(page, folder, url=URL):
     expect(page.get_by_text('The passage says "The cause is unknown".', exact=False)).to_be_visible()
     page.clock.set_fixed_time('2026-01-02T02:00:01Z')
     one = download('Download and return to queue')
+    expect(page.get_by_text('Queue recap')).to_have_count(0)
     attempt = json.loads(one.read_text())['attempts'][0]
     assert attempt['beforeHint'] == 'Sales fell.' and attempt['hint'] is True
     assert attempt['answer'] == 'The campaign caused revenue to fall in June.'
@@ -120,11 +121,17 @@ def exercise(page, folder, url=URL):
         click(criterion + ' Yes')
     expect(page.get_by_text('All three rated Yes: 1 · At least one No: 0 · Incomplete: 0')).to_be_visible()
     two = download('Download and return to queue')
+    expect(page.get_by_text('Queue recap')).to_be_visible()
+    expect(page.get_by_text('24-hour attempts with hints: 1', exact=False)).to_be_visible()
+    expect(page.get_by_text('Specific evidence: 1 yes, 0 no, 0 unrated')).to_be_visible()
+    expect(page.locator('body')).not_to_contain_text('Summer report')
+    expect(page.locator('body')).not_to_contain_text('Orders grew.')
     attempt = json.loads(two.read_text())['attempts'][0]
     assert 'beforeHint' not in attempt and attempt['hint'] is False
     # Selecting the original and its update must not schedule a second review.
     load([one, first, two], '2026-01-02T02:01:00Z')
     expect(page.get_by_text('Ready: 0 · Upcoming: 2')).to_be_visible()
+    expect(page.get_by_text('Queue recap')).to_have_count(0)
     conflict = json.loads(one.read_text())
     conflict['attempts'][0]['answer'] = 'A competing recollection'
     alternate = folder / 'alternate.json'

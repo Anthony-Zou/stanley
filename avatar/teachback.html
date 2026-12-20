@@ -133,6 +133,13 @@ function showQueue(){
   button('Check again',showQueue)
  }
  if(reviewed.size){
+  if(!ready.length){
+   add('h2','Queue recap')
+   add('p','Only the latest attempt for each exercise reviewed in this queue is included.')
+   const latest=[...reviewed].filter(item=>isDelayed(item,item.attempts.length-1))
+   const refresh=delayedSummary(latest.map(item=>item.attempts.at(-1)))
+   refresh()
+  }
   const copies=add('details','')
   add('summary','Download reviewed exercises again ('+reviewed.size+')',copies)
   add('small','Check your downloads before leaving or refreshing. This tab keeps the latest copy of each reviewed exercise in order of first completion.',copies)
@@ -427,12 +434,12 @@ function marksLabel(marks){
  if(!marks||marks.every(v=>v===null))return 'Not rated yet'
  return criteria.map((label,i)=>label+' '+(marks[i]===null?'Unrated':marks[i]?'Yes':'No')).join(' · ')
 }
-function delayedSummary(){
- const reviews=card.attempts.filter((attempt,i)=>{
-  const previous=i===0?card.started:card.attempts[i-1].at
-  return previous && attempt.openedAt &&
-   Date.parse(attempt.openedAt)>=reviewDue(previous)
- })
+function isDelayed(item,index){
+ const previous=index===0?item.started:item.attempts[index-1].at
+ const opened=item.attempts[index].openedAt
+ return previous && opened && Date.parse(opened)>=reviewDue(previous)
+}
+function delayedSummary(reviews=card.attempts.filter((_,i)=>isDelayed(card,i))){
  const delayed=reviews.filter(a=>a.hint===false)
  const eligible=delayed.filter(a=>!a.noRecall)
  add('h2','24-hour attempts without hints: '+delayed.length)
