@@ -1,11 +1,11 @@
 ---
 type: one-pager
 tags: [stanley, reading, one-pager]
-report: "[[Agentic Payments in SEA]]"
+report: "[[Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks]]"
 date: 2026-12-14
 judgments: 2
 ---
-# Agentic Payments in SEA · One-pager
+# Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks · One-pager
 
 > Read on 2026-12-14 · based on 2 of my takes · [source](https://example.com/agentic-payments-2026.pdf)
 

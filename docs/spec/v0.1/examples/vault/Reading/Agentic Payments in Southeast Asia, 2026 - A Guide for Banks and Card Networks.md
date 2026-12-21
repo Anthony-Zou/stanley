@@ -1,11 +1,11 @@
 ---
 type: reading
 tags: [stanley, reading]
-title: "Agentic Payments in SEA"
+title: "Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks"
 source: "https://example.com/agentic-payments-2026.pdf"
 started: 2026-12-14
 ---
-# Agentic Payments in SEA
+# Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks
 
 Source: [https://example.com/agentic-payments-2026.pdf](https://example.com/agentic-payments-2026.pdf)
 
@@ -19,6 +19,6 @@ Source: [https://example.com/agentic-payments-2026.pdf](https://example.com/agen
 
 - **2026-12-14 08:21** · My question: Who carries the liability when the agent buys the wrong thing? ([[2026-12-14]])
 
-**Done reading** 2026-12-14 08:36 → [[Agentic Payments in SEA · One-pager]]
+**Done reading** 2026-12-14 08:36 → [[Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks · One-pager]]
 
-**Practice** 2026-12-14 08:36 · Boss → [[2026-12-14 0836 Boss · Agentic Payments in SEA]]
+**Practice** 2026-12-14 08:36 · Boss → [[2026-12-14 0836 Boss · Agentic Payments in Southeast Asia, 2026 - A Guide for Banks]]

@@ -22,6 +22,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+EXAMPLE_TITLE = "Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks"
 REPORT = """Agentic Payments in Southeast Asia, 2026 (an example report written for the Stanley spec)
 
 1. Summary
@@ -40,15 +41,16 @@ EVENTS = ["reading.started", "source.imported", "take.added", "panel.logged", "s
           "onepager.written", "day-summary.written", "practice.card"]
 
 
-def build(vault: Path, hooks: Path | None = None) -> None:
+def build(vault: Path, hooks: Path | None = None, title: str = EXAMPLE_TITLE,
+          topics: list[dict] | None = None) -> None:
     """Run the loop in a child process, so STANLEY_VAULT_DIR is read fresh."""
     with tempfile.TemporaryDirectory() as state:  # never touch the real .state of a running Stanley
         env = {**os.environ, "STANLEY_VAULT_DIR": str(vault), "STANLEY_USER": "Me", "STANLEY_STATE_DIR": state,
                "STANLEY_HOOKS_DIR": str(hooks or Path(state) / "no-hooks")}
-        subprocess.run([sys.executable, __file__, "--child"], env=env, check=True, cwd=REPO)
+        subprocess.run([sys.executable, __file__, "--child", title, json.dumps(topics)], env=env, check=True, cwd=REPO)
 
 
-def child() -> None:
+def child(title: str, topics: list[dict] | None) -> None:
     sys.path.insert(0, str(REPO))
     import stanley as S, reading as R, topics as T, panel as P, pitch as PI
     rep = Path(tempfile.mkdtemp()) / "report.txt"
@@ -61,7 +63,8 @@ def child() -> None:
             labs = {1: "SOURCE", 2: "SOURCE", 3: "TAKE", 4: "SOURCE", 5: "QUESTION", 6: "OTHER"}
             return "\n".join(f"{i}|{labs.get(i, 'SOURCE')}" for i in range(1, n + 1))
         if kind == "topics" and "Output JSON only" in prompt:
-            return json.dumps({"topics": [{"title": "Agentic Payments in SEA", "kind": "reading", "items": [1, 2], "summary": "Read the report on AI agents paying for things."}], "skip": []})
+            return json.dumps({"topics": topics or [{"title": title, "kind": "reading", "items": [1, 2],
+                               "summary": "Read the report on AI agents paying for things."}], "skip": []})
         if kind == "topics":
             return ("### Summary\n- AI agents start to buy on behalf of consumers.\n- Networks add agent tokens bound to one agent, merchant and limit.\n"
                     "### Report contents\n#### 1. Summary\n- Agent tokens: credentials bound to an agent, a merchant and a spending limit.\n"
@@ -81,7 +84,6 @@ def child() -> None:
     S.llm = fake
     R.S.llm = T.S.llm = P.S.llm = PI.S.llm = fake
     S.ensure_scaffold(); P.ensure_defaults()
-    title = "Agentic Payments in SEA"
     S.set_reading(title, "https://example.com/agentic-payments-2026.pdf", "agent token, issuer")
     R.import_text(title, str(rep))
     now = (dt.datetime.now() - dt.timedelta(minutes=15)).replace(second=0, microsecond=0)
@@ -107,11 +109,44 @@ def child() -> None:
     S.append_entry(S.CFG["user"], "What do you make of agent tokens?", None, y)
     S.append_entry("Wealthy", "Agent tokens favour whoever issues them first.", None, y + dt.timedelta(seconds=5))
     P.distill_day(y.date(), P.load(include_inactive=True))
-    time.sleep(1)
+    if S.HOOKS_DIR.exists():
+        time.sleep(1)
     shutil.rmtree(rep.parent, ignore_errors=True)
 
 
 class VaultFormat(unittest.TestCase):
+    def test_sort_reuses_the_manually_started_reading(self):
+        short = "Agentic Payments in SEA"
+        prefix = "a" * 60
+        limit = prefix + "b" * 59 + "Ω"
+        space_at_limit = "a" * 119 + " "
+        for title, stem in [(short, short), (prefix, prefix), (prefix + "Ω", prefix + "Ω"),
+                            (limit, limit), (limit + "x", limit),
+                            ("Chapter #2 [draft] " + prefix, "Chapter  2  draft  " + prefix)]:
+            with self.subTest(title=title), tempfile.TemporaryDirectory() as tmp:
+                vault = Path(tmp) / "vault"
+                build(vault, title=title)
+                notes = {f.name for f in (vault / "Reading").glob("*.md")}
+                self.assertEqual(notes, {f"{stem}.md", f"{stem} · Spoken notes.md", f"{stem} · One-pager.md"})
+                summary = next((vault / "Daily").glob("* Day summary.md"))
+                self.assertIn(f"[[{stem}]]", summary.read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = Path(tmp) / "vault"
+            build(vault, title=space_at_limit + "x",
+                  topics=[{"title": space_at_limit, "kind": "reading", "items": [1, 2]}])
+            self.assertTrue((vault / "Reading" / f"{space_at_limit} · Spoken notes.md").exists())
+            self.assertFalse((vault / "Reading" / f"{space_at_limit.rstrip()}.md").exists())
+
+    def test_activity_does_not_absorb_a_reading_with_the_same_file_stem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = Path(tmp) / "vault"
+            build(vault, title="Plan:A", topics=[{"title": "Plan A", "kind": "activity", "items": [1]},
+                                                 {"title": "Plan:A", "kind": "reading", "items": [2]}])
+            summary = next((vault / "Daily").glob("* Day summary.md")).read_text(encoding="utf-8")
+            self.assertIn("## Did today", summary)
+            self.assertIn("[[Plan A]]", summary)
+
     def test_loop_writes_a_conforming_vault(self):
         sys.path.insert(0, str(REPO / "tools"))
         import check_vault
@@ -142,7 +177,7 @@ class VaultFormat(unittest.TestCase):
 
 if __name__ == "__main__":
     if "--child" in sys.argv:
-        child()
+        child(sys.argv[2], json.loads(sys.argv[3]))
     elif "--write-example" in sys.argv:
         dst = Path(sys.argv[sys.argv.index("--write-example") + 1])
         shutil.rmtree(dst, ignore_errors=True)

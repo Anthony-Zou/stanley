@@ -17,9 +17,8 @@ hook event fires with a valid payload.
 
 1. **Questions are not used downstream.** `My question` lines are logged, but the one-pager only reads
    `My take` lines. Questions should go to *Still to verify*.
-2. **Title length differs between steps.** *Sort my day* cuts topic titles to 60 characters, file names
-   allow 120. A long title typed by hand and the same report found by *Sort my day* can end up as two
-   reading notes.
+2. **Reading title length (resolved).** *Sort my day* and manually started readings now use the same
+   120-character file stem limit.
 3. **Duplicate check is too broad.** A new take is skipped if its words appear anywhere in the note,
    including inside a panel line.
 4. **Persona frontmatter is parsed line by line.** YAML lists or multi-line values are silently

@@ -1,9 +1,9 @@
 ---
 type: reading-spoken
 tags: [stanley, reading]
-report: "[[Agentic Payments in SEA]]"
+report: "[[Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks]]"
 ---
-# Agentic Payments in SEA · Spoken notes
+# Agentic Payments in Southeast Asia, 2026 - A Guide for Banks and Card Networks · Spoken notes
 
 > What I read out loud from this report and my takes at the time, organized by Stanley, one section per day. The one-pager and Practice use it.
 
