@@ -34,10 +34,9 @@ hook event fires with a valid payload.
    a migration.
 8. **Two practice folders.** `Pitch/` (presentation cards) and `Practice/` (delivery metrics) are both
    "practice". A later version may merge them under `Practice/`.
-9. **Section headings may be translated.** When notes are written in Chinese, the model sometimes
-   translates the fixed headings of *Spoken notes* and the one-pager. Readers find sections by position,
-   but `topics.py` places *My takes* before the `### To verify` heading by its English name; with a
-   translated heading it is appended at the end instead.
+9. **Translated headings.** The spoken note writer now inserts *My takes* before the last
+   of the three level-three report sections, even when the model translates their titles.
+   Level-four subsections stay inside the report contents.
 10. **The classifier rule cannot be checked from files.** Older notes (before the classifier existed)
     contain report sentences logged as takes. The validator can only check the shape of a line, not
     whether the reader really said it.

@@ -200,7 +200,14 @@ def _report(day: dt.date, topic: dict, by_n: dict) -> dict:
     js = [(t, sent) for t, lab, sent in mine if lab == "TAKE"]
     mj = "\n### My takes\n" + ("\n".join(f"- \"{sent}\" ({t})" for t, sent in js) if js
                                 else "- None yet: this time it was mostly the report read out loud.") + "\n"
-    body = body.replace("\n### To verify", mj + "\n### To verify", 1) if "\n### To verify" in body else body + "\n" + mj
+    # The model may translate the three headings. Ignore level-four subsections.
+    sections = list(re.finditer(r"^### ", body, re.M))
+    has_verify = len(sections) == 2 and body.startswith("### To verify", sections[-1].start())
+    if len(sections) >= 3 or has_verify:
+        start = sections[-1].start() - 1
+        body = body[:start] + mj + body[start:]
+    else:
+        body = body + "\n" + mj
     note = S.reading_note(title)
     _section(R.spoken_file(title), day.isoformat(), title, body)
     added = 0
