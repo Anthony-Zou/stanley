@@ -308,6 +308,27 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
   #decisions .decisionDiff span { color:var(--accent); }
   #decisionError { color:var(--err); }
   #logList li.me .btn { margin-top:5px; align-self:flex-start; }
+  #dockHelp { display:flex; gap:10px; align-items:center; justify-content:center; }
+  #guideOpen { pointer-events:auto; background:none; border:0; color:var(--accent); font-size:13px;
+    white-space:nowrap; padding:3px 6px; text-decoration:underline; text-underline-offset:3px; }
+  #guide { width:min(460px,94vw); max-height:90dvh; padding:clamp(18px,5vw,32px);
+    background:var(--bg1); color:var(--text); border:1px solid var(--border-2); border-radius:24px; box-shadow:var(--shadow); }
+  #guide::backdrop { background:rgba(5,10,20,.62); backdrop-filter:blur(8px); }
+  #guide h2 { margin:6px 0 18px; font-size:24px; line-height:1.2; letter-spacing:-.025em; }
+  #guide small { color:var(--accent); font-weight:600; }
+  #guide button, #guide a { min-height:44px; }
+  #guideChoices button { display:block; width:100%; margin:8px 0; text-align:left; height:auto; padding:12px 16px; font-size:15px; }
+  #guideChoices button[hidden] { display:none; }
+  #guideChoices button:hover { box-shadow:0 0 0 1px var(--accent) inset; }
+  #guideChoices span { display:block; font-weight:400; font-size:13px; margin-top:2px; }
+  #guide ol { padding:0; list-style:none; counter-reset:step; }
+  #guide li { counter-increment:step; display:flex; gap:12px; margin-bottom:16px; align-items:baseline; }
+  #guide li::before { content:counter(step); flex:none; width:26px; line-height:26px; text-align:center;
+    border-radius:50%; background:var(--surface-3); color:var(--accent); font-weight:600; }
+  #guideLaunch:not([hidden]), #guideStart:not([hidden]) { display:grid; place-items:center; width:100%; text-decoration:none; }
+  #guide footer { display:flex; justify-content:space-between; margin-top:10px; }
+  #guide footer button { color:var(--text-2); background:none; border:0; padding:0 4px; }
+  #guideSkip { margin-left:auto; }
   #decisionBtn[hidden] { display:none; }
 </style>
 </head>
@@ -390,7 +411,9 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
       <button id="send" class="icon" type="submit" title="Send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
     </form>
   </div>
-  <div id="hint"></div>
+  <div id="dockHelp"><div id="hint"></div>
+    <button hidden id="guideOpen" type="button" aria-haspopup="dialog">User guide</button>
+  </div>
 </footer>
 
 <aside id="log" class="sheet glass" hidden aria-label="Conversation">
@@ -476,6 +499,87 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
   </div>
 </aside>
 
+<dialog id="guide" aria-labelledby="guideTitle">
+  <small>Welcome to Stanley</small>
+  <h2 id="guideTitle" tabindex="-1">What would you like to do?</h2>
+  <div id="guideChoices">
+    <button class="btn primary" id="guideLearn">Try a sample passage<span>Check what you understood. No file needed.</span></button>
+    <button class="btn" id="guideRead">Read my own report<span>Take notes and build a one-page brief.</span></button>
+    <button class="btn" id="guidePanel">Think through a question<span>Hear different points of view.</span></button>
+    <button class="btn" id="guideDecide">Record a decision<span>Remember what you chose and why.</span></button>
+  </div>
+  <ol hidden id="guideSteps"></ol>
+  <a hidden class="btn primary" id="guideLaunch" href="/teachback.html#sample" target="_blank" rel="noopener noreferrer">Open sample in a new tab</a>
+  <button hidden class="btn primary" id="guideStart"></button>
+  <footer><button hidden id="guideBack">Back</button><button id="guideSkip">Skip guide</button></footer>
+</dialog>
+<script id="guideScript">
+document.addEventListener("stanley-home-ready", () => {
+  const byId = id => document.getElementById(id);
+  const guide = byId("guide"), title = byId("guideTitle"), steps = byId("guideSteps");
+  const choices = byId("guideChoices"), back = byId("guideBack"), skip = byId("guideSkip");
+  const launch = byId("guideLaunch"), start = byId("guideStart"), open = byId("guideOpen");
+  const welcome = title.textContent;
+  function reset() {
+    title.textContent = welcome;
+    choices.hidden = false;
+    steps.hidden = back.hidden = launch.hidden = start.hidden = true;
+    skip.textContent = "Skip guide";
+    if (guide.open) title.focus();
+  }
+  function path(id, heading, instructions, target) {
+    const choice = byId(id);
+    if (target) choice.hidden = byId(target).hidden;
+    choice.onclick = () => {
+      title.textContent = heading;
+      choices.hidden = true;
+      steps.hidden = back.hidden = false;
+      steps.replaceChildren(...instructions.map(text => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+      }));
+      launch.hidden = !!target;
+      start.hidden = !target;
+      if (target) {
+        start.textContent = target === "decisionBtn" ? "My decisions" : byId(target).firstChild.textContent;
+        start.onclick = () => { guide.close(); byId(target).click(); };
+      }
+      title.focus();
+    };
+  }
+  path("guideLearn", "Can you explain what you read?", [
+    "Open the sample below. Read the short sales report once, then choose “Hide passage and explain”.",
+    "Write what happened in your own words. Choose “Show follow-up question” and check your answer against the quote.",
+    "Revise your answer, add a review question and compare. Download the exercise before closing. Reopen it under “Review saved exercises” in 24 hours."
+  ]);
+  path("guideRead", "Turn a report into a brief", [
+    "Choose “Read a report” below. Enter a title and a link, or use “Choose file” to import a report.",
+    "Save the report details and close Settings. Type your first observation in Notes and send it.",
+    "Choose “Done reading” to create a one-page brief in Obsidian."
+  ], "homeRead");
+  path("guidePanel", "Get a second opinion", [
+    "Choose “Ask the panel” below. The cursor moves to the message box.",
+    "Type a question. Try “What could go wrong if I launch my product this week?”",
+    "Press Enter to send. Compare the replies and ask about a point where the panel disagrees."
+  ], "homePanel");
+  path("guideDecide", "Save a choice you can revisit", [
+    "Open “My decisions” below and choose “New decision”.",
+    "Give it a topic, record your choice and explain why. Add a review date if you want to revisit it.",
+    "Choose “Preview”. Check the wording, then choose “Confirm & save” to write it to your vault."
+  ], "decisionBtn");
+  back.onclick = reset;
+  launch.onclick = skip.onclick = () => guide.close();
+  for (const el of [guide, open]) {
+    for (const event of ["keydown", "keyup"]) el.addEventListener(event, e => e.stopPropagation());
+  }
+  guide.onclose = () => { try { localStorage.setItem("stanley.guideSeen", "1"); } catch {} };
+  open.hidden = false;
+  open.onclick = () => { reset(); guide.showModal(); title.focus(); };
+  try { if (localStorage.getItem("stanley.guideSeen") !== "1") open.click(); }
+  catch { open.click(); }
+}, {once:true});
+</script>
 <dialog id="decisions" aria-labelledby="decisionHeading">
   <header><h2 id="decisionHeading">Decisions</h2><button id="decisionClose" class="icon glass" aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
   <div id="decisionBody"></div>
@@ -1252,6 +1356,7 @@ addEventListener("pointermove", e => { gazeT.x = e.clientX / innerWidth * 2 - 1;
     };
     $("homeDecide").onclick = () => { if (!$("decisionBtn").hidden) $("decisionBtn").click(); };
     $("homeActions").hidden = false;
+    document.dispatchEvent(new Event("stanley-home-ready"));
   }
   // Home actions end
 }
