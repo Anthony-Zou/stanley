@@ -32,6 +32,8 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/dom" --no-audit --no-fund --ignore-scripts jsdom@26.1.0
           NODE_PATH="$RUNNER_TEMP/dom/node_modules" node tests/decision-interface.cjs
           NODE_PATH="$RUNNER_TEMP/dom/node_modules" node tests/character-picker.cjs
+          NODE_PATH="$RUNNER_TEMP/dom/node_modules" node tests/home-actions.cjs
+          NODE_PATH="$RUNNER_TEMP/dom/node_modules" node tests/guide.cjs
       - name: Package tested revision
         run: |
           git archive --format=zip --prefix=Stanley/ HEAD > "$RUNNER_TEMP/Stanley-preview.zip"

@@ -46,12 +46,13 @@ const noRecallText="I couldn't recall this passage."
 const criteria=['Accurate conclusion','Specific evidence','Limits explained']
 let queue=[]
 const reviewed=new Set()
-function start(){
+function start(initial = ""){
  reviewed.clear()
  queue=[]
  card={};screen(1,'What does the passage claim?')
- add('p','Paste a short excerpt from a report. Read it once, then explain it to someone who has never seen it. The next step hides the text.')
- const source=field('Original passage','',5)
+ add('p',initial ? 'Read the sample once. What changed in June? Choose “Hide passage and explain” when you are ready.' :
+  'Paste a short excerpt from a report. Read it once, then explain it to someone who has never seen it. The next step hides the text.')
+ const source=field('Original passage',initial,5)
  const title=field('Review title (optional, up to 60 characters)','',1)
  title.maxLength=60
  add('small','Use a topic like "June sales" without giving away the conclusion. During recall, you can reveal the title as a hint.')
@@ -592,5 +593,5 @@ function compare(){
  if(queue.length)button('Download and return to queue',()=>{save();reviewed.add(card);showQueue()})
  button('New exercise',()=>{if(confirm('Leave this exercise? You will lose any work you have not downloaded.'))start()})
 }
-start()
+start(location.hash === "#sample" ? sample : "")
 </script></html>
