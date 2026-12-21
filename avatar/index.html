@@ -150,6 +150,21 @@
   /* ---------- dock ---------- */
   #dock { position:fixed; z-index:3; left:0; right:0; bottom:0; padding:0 16px calc(16px + var(--safe-b));
     display:flex; flex-direction:column; align-items:center; gap:10px; pointer-events:none; }
+  #homeActions { display:none; width:min(620px,100%); gap:8px; pointer-events:auto; }
+  body[data-mode="stanley"][data-state="idle"]:not(:has(#captions > :not(:empty))) #homeActions:not([hidden]) {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(136px,1fr)); }
+  #homeActions > * { padding:12px 6px; border:none; border-radius:16px; text-align:center;
+    color:var(--text); font-size:14px; font-weight:600; text-decoration:none; }
+  #homeActions small { display:block; margin-top:2px; color:var(--text-2); font-size:12px; font-weight:400; }
+  #homeActions > :hover { box-shadow:0 0 0 1px var(--accent) inset; }
+  #homeActions #homeTeach { background:var(--accent); color:var(--on-accent); }
+  #homeTeach small { color:inherit; }
+  body:has(#decisionBtn[hidden]) #homeDecide { display:none; }
+  @media(max-width:600px) {
+    #homeActions:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+    #homeActions > * { padding:10px 4px; font-size:13px; }
+  }
+  @media(max-height:560px) { #homeActions small { display:none; } }
   .dock-inner { pointer-events:auto; display:flex; align-items:center; gap:10px; width:min(620px, 100%); padding:8px; border-radius:99px; }
   #mic { --lvl:0; position:relative; flex:none; width:52px; height:52px; border-radius:50%; border:0; display:grid; place-items:center;
     background:var(--accent); color:var(--on-accent); transition:transform .12s, background .2s; }
@@ -361,6 +376,12 @@ table.access td, table.access th { text-align:left !important; padding-right:8px
 </section>
 
 <footer id="dock">
+  <nav id="homeActions" aria-label="Get started" hidden>
+    <a class="glass" id="homeTeach" href="/teachback.html" target="_blank" rel="noopener noreferrer">Explain a passage<small>Test what you know</small></a>
+    <button class="glass" id="homeRead" type="button">Read a report<small>Add a file or link</small></button>
+    <button class="glass" id="homePanel" type="button">Ask the panel<small>Get other viewpoints</small></button>
+    <button class="glass" id="homeDecide" type="button" aria-haspopup="dialog">My decisions<small>Save or review a choice</small></button>
+  </nav>
   <div class="dock-inner glass">
     <button id="hf" type="button" aria-pressed="false" title="Hands-free: just talk, no key needed; interrupt any time"><span class="sw"></span><span class="lab">Hands-free</span></button>
     <button id="mic" type="button" title="Click, or hold Space, to talk" aria-label="Talk"><svg><use href="#i-mic"/></svg></button>
@@ -1215,6 +1236,24 @@ addEventListener("pointermove", e => { gazeT.x = e.clientX / innerWidth * 2 - 1;
   const first = modes[0] || "stanley";
   const m = j.on ? "panel" : store.get("mode", first);
   await setAppMode(modes.includes(m) ? m : first, { restoring: true });
+  // Home actions start
+  if (["http://localhost:7788", "http://127.0.0.1:7788"].includes(location.origin) && window.top === window) {
+    $("homeRead").hidden = HIDDEN_MODES.includes("notes");
+    $("homePanel").hidden = HIDDEN_MODES.includes("panel");
+    // Opening a task must not request the microphone or resume hands-free.
+    $("homeRead").onclick = async () => {
+      await setAppMode("notes", { restoring:true });
+      $("readingEdit").click();
+      $("readingGroup").scrollIntoView({block:"nearest"});
+    };
+    $("homePanel").onclick = async () => {
+      await setAppMode("panel", { restoring:true });
+      $("txt").focus();
+    };
+    $("homeDecide").onclick = () => { if (!$("decisionBtn").hidden) $("decisionBtn").click(); };
+    $("homeActions").hidden = false;
+  }
+  // Home actions end
 }
 
 /* ---------------- animate ---------------- */
